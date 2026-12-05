@@ -63,6 +63,7 @@ build_openssl() {   # $1 = slice name, $2 = OpenSSL target, $3 = min-version fla
   [[ -f "$prefix/lib/libcrypto.a" ]] && return
   log "OpenSSL → $slice ($target)"
   local build="$WORK/$slice/openssl-build"
+  mkdir -p "$WORK/$slice"
   rm -rf "$build"; cp -R "$SRC/openssl-$OPENSSL_VERSION" "$build"
   ( cd "$build"
     ./Configure "$target" no-shared no-tests no-apps no-docs no-ui-console no-engine no-async \
@@ -81,6 +82,7 @@ build_freerdp() {   # $1 = slice name, $2 = toolchain PLATFORM
   [[ -f "$prefix/lib/libfreerdp3.a" ]] && return
   log "FreeRDP → $slice ($platform)"
   local build="$WORK/$slice/freerdp-build"
+  mkdir -p "$WORK/$slice"
   rm -rf "$build"
   cmake -S "$SRC/FreeRDP-$FREERDP_VERSION" -B "$build" -G "$GENERATOR" \
     -DCMAKE_TOOLCHAIN_FILE="$SRC/FreeRDP-$FREERDP_VERSION/cmake/ios.toolchain.cmake" \
