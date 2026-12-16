@@ -51,6 +51,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -25
           test ${PIPESTATUS[0]} -eq 0
 
+      - name: Build the GreyLink app for iOS (all Swift changes, with the vendored package)
+        working-directory: rsa-test/GreyLink-app
+        run: |
+          xcodebuild -project GreyLink.xcodeproj -scheme GreyLink -destination 'generic/platform=iOS Simulator' \
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*GreyLink/|BUILD (SUCCEEDED|FAILED)" | sort -u | head -80
+          test ${PIPESTATUS[0]} -eq 0
+
       - name: SwiftNIO SSH unit tests (regression)
         working-directory: rsa-test/NIOSSH-RSA
         run: swift test 2>&1 | grep -E "error:|failed|Executed [0-9]+ tests" | tail -60; test ${PIPESTATUS[0]} -eq 0

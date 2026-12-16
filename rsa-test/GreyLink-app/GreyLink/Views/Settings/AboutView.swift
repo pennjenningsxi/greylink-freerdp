@@ -1,0 +1,114 @@
+import SwiftUI
+
+/// About GreyLink: logo, motto, and version in "V (B)" form, e.g. "1.0 (3)".
+struct AboutView: View {
+    @State private var copied = false
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 12) {
+                    LogoMark(size: 110)
+                    Text(AppInfo.name)
+                        .font(.largeTitle.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text(AppInfo.motto)
+                        .font(.headline.weight(.regular))
+                        .foregroundStyle(Theme.secondaryText)
+                    Button {
+                        UIPasteboard.general.string = "\(AppInfo.name) \(AppInfo.version)"
+                        copied = true
+                        Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("Version \(AppInfo.version)")
+                                .font(.title3.monospacedDigit().weight(.medium))
+                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                                .font(.caption)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Version \(AppInfo.marketingVersion), build \(AppInfo.buildNumber). Tap to copy.")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .listRowBackground(Color.clear)
+            }
+
+            Section("Version") {
+                LabeledContent("Version", value: AppInfo.marketingVersion)
+                LabeledContent("Build", value: AppInfo.buildNumber)
+                LabeledContent("RDP engine", value: RDPEngine.isAvailable ? "FreeRDP \(RDPEngine.version)" : "Windows App hand-off")
+                LabeledContent("iOS", value: UIDevice.current.systemVersion)
+                LabeledContent("Device", value: UIDevice.current.model)
+            }
+
+            Section("What's New in Build 14") {
+                Label("RSA keys for older servers: import, generate RSA 3072, and RSA server keys", systemImage: "key.horizontal")
+                Label("Warnings for SHA-1 (ssh-rsa) and RSA keys under 2048 bits", systemImage: "exclamationmark.shield")
+                Label("Plain-language SSH errors instead of “NIOSSH error”", systemImage: "text.bubble")
+            }
+
+            Section("Build 13") {
+                Label("SCP session logs list only the files transferred and their stats", systemImage: "doc.text")
+            }
+
+            Section("Build 12") {
+                Label("Downloads folder only, chosen once with the system picker", systemImage: "arrow.down.circle")
+                Label("Finished transfers stay on screen with their stats until you close them", systemImage: "checkmark.circle")
+                Label("Multiple files transfer as one batch with combined progress", systemImage: "doc.on.doc")
+            }
+
+            Section("Build 11") {
+                Label("SCP downloads go to your Downloads folder", systemImage: "arrow.down.circle")
+                Label("Live transfer progress: speed, amount transferred and time left", systemImage: "speedometer")
+            }
+
+            Section("Build 10") {
+                Label("Two-pane SCP: server files above, device files below, Download and Upload in between", systemImage: "rectangle.split.1x2")
+            }
+
+            Section("Build 9") {
+                Label("Easier SCP: tap to download, drag and drop to upload, Photos and folders, open, share or save downloads", systemImage: "arrow.up.arrow.down.circle")
+            }
+
+            Section("Build 8") {
+                Label("The built-in RDP engine now downloads automatically with the project; no setup script", systemImage: "shippingbox")
+            }
+
+            Section("Build 7") {
+                Label("Built-in Remote Desktop: RDP sessions now run inside GreyLink", systemImage: "display")
+                Label("Close button next to Reconnect when an SSH session ends", systemImage: "xmark.circle")
+            }
+
+            Section("Build 6") {
+                Label("Fixed smeared or blurry SSH lines after pressing Enter", systemImage: "textformat")
+                Label("Clearer message when Windows App isn't installed for RDP", systemImage: "display")
+            }
+
+            Section("Build 5") {
+                Label("RDP sessions launch again (fixed “Could not build the RDP address”), with a .rdp file option", systemImage: "display")
+                Label("Crisper SSH text: pixel-aligned rows and scroll positions, plus Refresh Display", systemImage: "textformat")
+            }
+
+            Section("Build 4") {
+                Label("Bundle identifier is now com.greyxi.GreyLink", systemImage: "app.badge")
+            }
+
+            Section("Build 3") {
+                Label("About screen with version and build", systemImage: "info.circle")
+                Label("Sharper SSH terminal text when resizing, folding or returning to the app", systemImage: "textformat")
+            }
+
+            Section {
+                NavigationLink("Acknowledgements") { AcknowledgementsView() }
+            } footer: {
+                Text("© \(Calendar.current.component(.year, from: Date())) GreyLink")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+            }
+        }
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
