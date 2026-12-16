@@ -47,7 +47,10 @@ jobs:
       - name: Build package for iOS
         working-directory: rsa-test/NIOSSH-RSA
         run: |
-          xcodebuild -scheme NIOSSH -destination 'generic/platform=iOS' -skipPackagePluginValidation \
+          xcodebuild -list
+          SCHEME=$(xcodebuild -list -json | python3 -c "import json,sys; d=json.load(sys.stdin); s=(d.get('workspace') or d.get('project'))['schemes']; print('NIOSSH' if 'NIOSSH' in s else s[0])")
+          echo "Using scheme $SCHEME"
+          xcodebuild -scheme "$SCHEME" -destination 'generic/platform=iOS' -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -25
           test ${PIPESTATUS[0]} -eq 0
 
