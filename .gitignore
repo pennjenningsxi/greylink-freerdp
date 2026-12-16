@@ -1,3 +1,5 @@
 .build-freerdp/
 Vendor/
 .DS_Store
+rsa-test/.work/
+rsa-test/**/.build/

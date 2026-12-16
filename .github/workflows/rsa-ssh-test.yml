@@ -1,0 +1,39 @@
+# Tests GreyLink's RSA additions to SwiftNIO SSH on a GitHub-hosted Mac:
+# iOS build of the package, SwiftNIO SSH's own unit tests, and connections to macOS's OpenSSH server.
+name: RSA SSH test
+
+on:
+  push:
+    branches: [rsa-ssh-test]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          ssh -V
+
+      - name: Build package for iOS
+        working-directory: rsa-test/NIOSSH-RSA
+        run: |
+          xcodebuild -scheme NIOSSH -destination 'generic/platform=iOS' -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -25
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: SwiftNIO SSH unit tests (regression)
+        working-directory: rsa-test/NIOSSH-RSA
+        run: swift test 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Build test harness
+        working-directory: rsa-test/Harness
+        run: swift build -c release 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Interop with OpenSSH (RSA host keys, RSA logins, SHA-1 fallback, 1024-bit, generated keys)
+        run: rsa-test/run-interop.sh
