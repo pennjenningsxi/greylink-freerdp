@@ -22,7 +22,7 @@ jobs:
           swift --version; ssh -V
       - name: SwiftNIO SSH unit tests (regression)
         working-directory: rsa-test/NIOSSH-RSA
-        run: swift test 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+        run: swift test 2>&1 | grep -E "error:|failed|Executed [0-9]+ tests" | tail -60; test ${PIPESTATUS[0]} -eq 0
         shell: bash
       - name: Build test harness
         working-directory: rsa-test/Harness
@@ -53,7 +53,7 @@ jobs:
 
       - name: SwiftNIO SSH unit tests (regression)
         working-directory: rsa-test/NIOSSH-RSA
-        run: swift test 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+        run: swift test 2>&1 | grep -E "error:|failed|Executed [0-9]+ tests" | tail -60; test ${PIPESTATUS[0]} -eq 0
 
       - name: Build test harness
         working-directory: rsa-test/Harness
