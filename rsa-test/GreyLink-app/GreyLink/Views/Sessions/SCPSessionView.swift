@@ -80,7 +80,12 @@ private struct SCPBrowserView: View {
     @State private var localPreview: URL?
     @State private var askedForFolder = false
 
+    // The body is split into stages so the compiler can type-check each one quickly.
     var body: some View {
+        alerts(dialogs(viewers(pickers(layout))))
+    }
+
+    private var layout: some View {
         GeometryReader { geo in
             let available = max(geo.size.height - barHeight, 200)
             let top = min(max(available * split + dragDelta, available * 0.2), available * 0.8)
@@ -102,7 +107,10 @@ private struct SCPBrowserView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: model.visibleTransfers.isEmpty)
         .toolbar { toolbar }
-        // Pickers
+    }
+
+    private func pickers(_ content: some View) -> some View {
+        content
         .fileImporter(isPresented: $importing, allowedContentTypes: importMode == .uploadFiles ? [.item] : [.folder],
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { model.upload(urls) }
@@ -123,49 +131,63 @@ private struct SCPBrowserView: View {
             guard !items.isEmpty else { return }
             Task { await model.uploadPhotos(items); photoItems = [] }
         }
-        // Viewing and sharing
+    }
+
+    private var shareItem: Binding<IdentifiedURL?> {
+        Binding(get: { model.shareURL.map(IdentifiedURL.init) }, set: { model.shareURL = $0?.url })
+    }
+    private var exportItem: Binding<IdentifiedURL?> {
+        Binding(get: { model.exportURL.map(IdentifiedURL.init) }, set: { model.exportURL = $0?.url })
+    }
+    private var conflictShown: Binding<Bool> {
+        Binding(get: { model.conflict != nil }, set: { if !$0 { model.conflict = nil } })
+    }
+    private var newFolderShown: Binding<Bool> {
+        Binding(get: { newFolderSide != nil }, set: { if !$0 { newFolderSide = nil } })
+    }
+    private var renameShown: Binding<Bool> {
+        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
+    }
+    private var deleteShown: Binding<Bool> {
+        Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+    }
+    private var errorShown: Binding<Bool> {
+        Binding(get: { model.actionError != nil || local.error != nil },
+                set: { if !$0 { model.actionError = nil; local.error = nil } })
+    }
+    private var conflictMessage: String {
+        let names = model.conflict?.existing ?? []
+        return names.prefix(5).joined(separator: ", ") + (names.count > 5 ? "…" : "")
+    }
+    private var newFolderMessage: String {
+        newFolderSide == .remote ? "On \(model.connection.name), in \(model.remotePath)"
+                                 : "On this device, in \(local.current.lastPathComponent)"
+    }
+
+    private func viewers(_ content: some View) -> some View {
+        content
         .quickLookPreview($model.previewURL)
-        .sheet(item: Binding(get: { model.shareURL.map(IdentifiedURL.init) }, set: { model.shareURL = $0?.url })) { item in
+        .sheet(item: shareItem) { item in
             ActivityView(items: [item.url]).ignoresSafeArea()
         }
-        .sheet(item: Binding(get: { model.exportURL.map(IdentifiedURL.init) }, set: { model.exportURL = $0?.url })) { item in
+        .sheet(item: exportItem) { item in
             DocumentExporter(url: item.url).ignoresSafeArea()
         }
         .sheet(isPresented: $showTransfers) { TransfersSheet(model: model) }
-        // Prompts
-        .confirmationDialog(conflictTitle, isPresented: Binding(get: { model.conflict != nil }, set: { if !$0 { model.conflict = nil } }),
+    }
+
+    private func dialogs(_ content: some View) -> some View {
+        content
+        .confirmationDialog(conflictTitle, isPresented: conflictShown,
                             titleVisibility: .visible) {
             Button("Replace") { model.resolveConflict(.replace) }
             Button("Keep Both") { model.resolveConflict(.keepBoth) }
             Button("Skip Existing") { model.resolveConflict(.skip) }
             Button("Cancel", role: .cancel) { model.conflict = nil }
         } message: {
-            Text((model.conflict?.existing.prefix(5).joined(separator: ", ") ?? "") + ((model.conflict?.existing.count ?? 0) > 5 ? "…" : ""))
+            Text(conflictMessage)
         }
-        .alert("New Folder", isPresented: Binding(get: { newFolderSide != nil }, set: { if !$0 { newFolderSide = nil } })) {
-            TextField("Folder name", text: $newFolderName).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Create") {
-                if newFolderSide == .remote { Task { await model.makeFolder(named: newFolderName) } } else { local.makeFolder(named: newFolderName) }
-                newFolderSide = nil
-            }
-            Button("Cancel", role: .cancel) { newFolderSide = nil }
-        } message: {
-            Text(newFolderSide == .remote ? "On \(model.connection.name), in \(model.remotePath)" : "On this device, in \(local.current.lastPathComponent)")
-        }
-        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $renameText).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Rename") {
-                switch renaming {
-                case .remote(let e): Task { await model.rename(e, to: renameText) }
-                case .local(let e): local.rename(e, to: renameText)
-                case .none: break
-                }
-                renaming = nil
-            }
-            Button("Cancel", role: .cancel) { renaming = nil }
-        }
-        .confirmationDialog(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
+        .confirmationDialog(deleteTitle, isPresented: deleteShown, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 switch deleting {
                 case .remote(let items): model.remoteSelection.removeAll(); Task { await model.delete(items) }
@@ -177,13 +199,38 @@ private struct SCPBrowserView: View {
         } message: {
             Text(deleteMessage)
         }
+    }
+
+    private func alerts(_ content: some View) -> some View {
+        content
+        .alert("New Folder", isPresented: newFolderShown) {
+            TextField("Folder name", text: $newFolderName).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Create") {
+                if newFolderSide == .remote { Task { await model.makeFolder(named: newFolderName) } } else { local.makeFolder(named: newFolderName) }
+                newFolderSide = nil
+            }
+            Button("Cancel", role: .cancel) { newFolderSide = nil }
+        } message: {
+            Text(newFolderMessage)
+        }
+        .alert("Rename", isPresented: renameShown) {
+            TextField("Name", text: $renameText).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Rename") {
+                switch renaming {
+                case .remote(let e): Task { await model.rename(e, to: renameText) }
+                case .local(let e): local.rename(e, to: renameText)
+                case .none: break
+                }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
         .alert("Go to Folder", isPresented: $goTo) {
             TextField("/path/to/folder", text: $goToPath).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Open") { Task { await model.open(goToPath) } }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Something went wrong", isPresented: Binding(get: { model.actionError != nil || local.error != nil },
-                                                             set: { if !$0 { model.actionError = nil; local.error = nil } })) {
+        .alert("Something went wrong", isPresented: errorShown) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.actionError ?? local.error ?? "") }
     }
