@@ -11,7 +11,7 @@ jobs:
   linux:
     # Same unit tests and OpenSSH interop on Linux (swift-crypto uses BoringSSL there).
     runs-on: ubuntu-24.04
-    container: swift:6.0-noble
+    container: swift:6.2-noble
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
