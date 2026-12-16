@@ -43,7 +43,12 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 14") {
+            Section("What's New in Build 15") {
+                Label("RDP mouse pointer: move it with a finger (like a trackpad), Apple Pencil or a mouse", systemImage: "cursorarrow.motionlines")
+                Label("Tap = click, tap twice = double-click, tap then hold = long press and drag", systemImage: "hand.tap")
+            }
+
+            Section("Build 14") {
                 Label("RSA keys for older servers: import, generate RSA 3072, and RSA server keys", systemImage: "key.horizontal")
                 Label("Warnings for SHA-1 (ssh-rsa) and RSA keys under 2048 bits", systemImage: "exclamationmark.shield")
                 Label("Plain-language SSH errors instead of “NIOSSH error”", systemImage: "text.bubble")

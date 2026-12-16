@@ -3,14 +3,13 @@ import UIKit
 /// Shows the remote desktop and turns touch, trackpad / mouse and keyboard input
 /// into RDP input events.
 ///
-/// Touch:  tap = click · long-press or two-finger tap = right-click ·
-///         drag = click-and-drag · two-finger drag = scroll (or pan when zoomed) ·
-///         pinch = zoom.
-/// Pointer (iPad trackpad / mouse): hover moves the remote pointer, click / secondary
-///         click / scroll work as on a PC.
+/// Pointer: a visible arrow, moved by a finger (like a trackpad), the Apple Pencil
+///         (jumps to the tip) or a mouse / trackpad. Tap = click, tap-tap = double-click,
+///         tap then hold = long press (move to drag). Two-finger tap = right-click,
+///         two-finger drag = scroll (or pan when zoomed), pinch = zoom.
 /// Keyboard: software keyboard (with an Esc/Tab/Ctrl/Alt/Win/arrows bar) and hardware
 ///         keyboards, sent as real scancodes.
-final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
+final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate, UIPointerInteractionDelegate {
     weak var engine: RDPEngine?
     /// Typed text, for the session log.
     var onTypedText: (@MainActor (String) -> Void)?
@@ -23,8 +22,6 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     private var zoom: CGFloat = 1
     private var panOffset: CGPoint = .zero
     private var pinchStartZoom: CGFloat = 1
-    private var dragStart: CGPoint = .zero
-    private var lastDesktopPoint: CGPoint = .zero
     private var scrollRemainder: CGFloat = 0
     private var hardwareKeysDown: Set<UInt32> = []
 
@@ -44,6 +41,7 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         imageLayer.minificationFilter = .trilinear
         imageLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer.addSublayer(imageLayer)
+        layer.addSublayer(cursorLayer)
         installGestures()
     }
 
@@ -68,7 +66,14 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         let size = CGSize(width: image.width, height: image.height)
         imageLayer.contents = image
         if size != desktopSize {
+            let old = desktopSize
             desktopSize = size
+            if old.width > 0, old.height > 0 {
+                pointer = CGPoint(x: pointer.x / old.width * size.width, y: pointer.y / old.height * size.height)
+            } else {
+                pointer = CGPoint(x: size.width / 2, y: size.height / 2)
+                pointerPlaced = true
+            }
             setNeedsLayout()
         }
     }
@@ -77,6 +82,7 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         super.layoutSubviews()
         clampPan()
         imageLayer.frame = displayedRect
+        updateCursor()
     }
 
     /// Where the desktop image is drawn: aspect-fit, then zoomed and panned.
@@ -109,6 +115,11 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         return CGPoint(x: min(desktopSize.width - 1, max(0, x)), y: min(desktopSize.height - 1, max(0, y)))
     }
 
+    /// Hide the iPad's own pointer over the desktop: GreyLink draws the remote pointer itself.
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        .hidden()
+    }
+
     func resetZoom() {
         zoom = 1
         panOffset = .zero
@@ -116,19 +127,47 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     }
 
     // MARK: - Pointer input
+    //
+    // A visible pointer, driven like a laptop trackpad:
+    //   Finger  — slide to move the pointer (relative, like a trackpad).
+    //   Pencil  — the pointer jumps to the pencil tip (absolute).
+    //   Mouse / trackpad — the pointer follows it; its buttons press the remote buttons directly.
+    // For finger and pencil:
+    //   tap anywhere            = click at the pointer
+    //   tap, tap                = double-click
+    //   tap, then touch and hold still = long press (left button held; move to drag, lift to release)
+    //   two-finger tap          = right-click · two-finger drag = scroll (pan when zoomed) · pinch = zoom
+
+    /// Where the remote pointer is, in desktop pixels.
+    private var pointer: CGPoint = .zero
+    private var pointerPlaced = false
+    private let cursorLayer = RDPCanvasView.makeCursorLayer()
+
+    private static let tapSlopFinger: CGFloat = 10
+    private static let tapSlopPencil: CGFloat = 6
+    private static let maxTapDuration: TimeInterval = 0.6
+    private static let doubleTapInterval: TimeInterval = 0.35
+    private static let holdDuration: TimeInterval = 0.5
+
+    private struct TouchTrack {
+        let touch: UITouch
+        let isPencil: Bool
+        let startLocation: CGPoint
+        let startTime: TimeInterval
+        let followsTap: Bool       // began right after a tap: a double-click or long press
+        var lastLocation: CGPoint
+        var moved = false          // went past the tap slop: it's a pointer move, not a tap
+        var holding = false        // long press: left button is down
+        var dragged = false
+    }
+    private var track: TouchTrack?
+    private var lastTap: (time: TimeInterval, location: CGPoint)?
+    private var mouseButtons: [ObjectIdentifier: Int] = [:]
 
     private func installGestures() {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
-        let secondary = UITapGestureRecognizer(target: self, action: #selector(handleSecondaryClick(_:)))
-        secondary.buttonMaskRequired = .secondary
-        let twoFingerTap = UITapGestureRecognizer(target: self, action: #selector(handleSecondaryClick(_:)))
+        let twoFingerTap = UITapGestureRecognizer(target: self, action: #selector(handleTwoFingerTap(_:)))
         twoFingerTap.numberOfTouchesRequired = 2
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
-        longPress.minimumPressDuration = 0.45
-        longPress.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
-        drag.maximumNumberOfTouches = 1
+        twoFingerTap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         let twoFingerPan = UIPanGestureRecognizer(target: self, action: #selector(handleTwoFingerPan(_:)))
         twoFingerPan.minimumNumberOfTouches = 2
         twoFingerPan.maximumNumberOfTouches = 2
@@ -139,11 +178,13 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
 
-        tap.require(toFail: twoFingerTap)
-        for g in [tap, secondary, twoFingerTap, longPress, drag, twoFingerPan, scroll, pinch, hover] as [UIGestureRecognizer] {
+        for g in [twoFingerTap, twoFingerPan, scroll, pinch, hover] as [UIGestureRecognizer] {
             g.delegate = self
+            g.delaysTouchesEnded = false        // taps click immediately
             addGestureRecognizer(g)
         }
+        isMultipleTouchEnabled = true
+        addInteraction(UIPointerInteraction(delegate: self))
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -153,48 +194,264 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             || g is UIHoverGestureRecognizer || other is UIHoverGestureRecognizer
     }
 
-    private func move(to p: CGPoint) {
-        lastDesktopPoint = p
-        engine?.mouse(GL_PTR_MOVE, x: Int(p.x), y: Int(p.y))
-    }
+    // MARK: Touches (finger, pencil, mouse buttons)
 
-    private func click(at p: CGPoint, button: Int, name: String) {
-        move(to: p)
-        engine?.mouse(GL_PTR_DOWN | button, x: Int(p.x), y: Int(p.y))
-        engine?.mouse(button, x: Int(p.x), y: Int(p.y))
-        onInputToken?("\(name) \(Int(p.x)),\(Int(p.y))")
-    }
-
-    @objc private func handleTap(_ g: UITapGestureRecognizer) {
-        becomeFirstResponderIfNeeded()
-        click(at: desktopPoint(g.location(in: self)), button: GL_PTR_BUTTON1, name: "Click")
-    }
-
-    @objc private func handleSecondaryClick(_ g: UITapGestureRecognizer) {
-        click(at: desktopPoint(g.location(in: self)), button: GL_PTR_BUTTON2, name: "RightClick")
-    }
-
-    @objc private func handleLongPress(_ g: UILongPressGestureRecognizer) {
-        guard g.state == .began else { return }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        click(at: desktopPoint(g.location(in: self)), button: GL_PTR_BUTTON2, name: "RightClick")
-    }
-
-    @objc private func handleDrag(_ g: UIPanGestureRecognizer) {
-        let p = desktopPoint(g.location(in: self))
-        switch g.state {
-        case .began:
-            dragStart = p
-            move(to: p)
-            engine?.mouse(GL_PTR_DOWN | GL_PTR_BUTTON1, x: Int(p.x), y: Int(p.y))
-        case .changed:
-            move(to: p)
-        case .ended, .cancelled, .failed:
-            engine?.mouse(GL_PTR_BUTTON1, x: Int(p.x), y: Int(p.y))
-            onInputToken?("Drag \(Int(dragStart.x)),\(Int(dragStart.y))→\(Int(p.x)),\(Int(p.y))")
-        default:
-            break
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        var other = Set<UITouch>()
+        for t in touches {
+            switch t.type {
+            case .indirectPointer: mouseDown(t, event: event)
+            case .direct, .pencil: beginTrack(t, event: event)
+            default: other.insert(t)
+            }
         }
+        if !other.isEmpty { super.touchesBegan(other, with: event) }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches {
+            if t.type == .indirectPointer {
+                movePointer(toView: t.location(in: self))
+            } else if let tr = track, t === tr.touch {
+                if fingerCount(event) > 1 { abortTrack(); continue }
+                moveTrack(t)
+            }
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches {
+            if t.type == .indirectPointer { mouseUp(t, cancelled: false) }
+            else if let tr = track, t === tr.touch { endTrack(t) }
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches {
+            if t.type == .indirectPointer { mouseUp(t, cancelled: true) }
+            else if let tr = track, t === tr.touch { abortTrack() }
+        }
+    }
+
+    private func fingerCount(_ event: UIEvent?) -> Int {
+        event?.allTouches?.filter { ($0.type == .direct || $0.type == .pencil) && $0.phase != .ended && $0.phase != .cancelled }.count ?? 1
+    }
+
+    private func beginTrack(_ t: UITouch, event: UIEvent?) {
+        // A second finger means a two-finger gesture (right-click, scroll, zoom), never a click.
+        if track != nil || fingerCount(event) > 1 { abortTrack(); return }
+        let loc = t.location(in: self)
+        let pencil = t.type == .pencil
+        var follows = false
+        if let last = lastTap, t.timestamp - last.time < Self.doubleTapInterval,
+           hypot(loc.x - last.location.x, loc.y - last.location.y) < (pencil ? 40 : 90) {
+            follows = true
+        }
+        track = TouchTrack(touch: t, isPencil: pencil, startLocation: loc, startTime: t.timestamp,
+                           followsTap: follows, lastLocation: loc)
+        if pencil { movePointer(toView: loc) }
+        if follows { perform(#selector(beginHold), with: nil, afterDelay: Self.holdDuration) }
+    }
+
+    private func moveTrack(_ t: UITouch) {
+        guard var tr = track else { return }
+        let loc = t.location(in: self)
+        let slop = tr.isPencil ? Self.tapSlopPencil : Self.tapSlopFinger
+        if !tr.moved, !tr.holding, hypot(loc.x - tr.startLocation.x, loc.y - tr.startLocation.y) > slop {
+            tr.moved = true
+            cancelHold()
+        }
+        if tr.moved || tr.holding {
+            if tr.holding { tr.dragged = true }
+            if tr.isPencil {
+                movePointer(toView: loc)
+            } else {
+                movePointer(byView: CGPoint(x: loc.x - tr.lastLocation.x, y: loc.y - tr.lastLocation.y))
+            }
+        }
+        tr.lastLocation = loc
+        track = tr
+    }
+
+    private func endTrack(_ t: UITouch) {
+        guard let tr = track else { return }
+        cancelHold()
+        track = nil
+        if tr.holding {
+            releaseHold(tr)
+            lastTap = nil
+            return
+        }
+        guard !tr.moved, t.timestamp - tr.startTime < Self.maxTapDuration else { return }
+        becomeFirstResponderIfNeeded()
+        if tr.isPencil { movePointer(toView: tr.lastLocation) }
+        click(button: GL_PTR_BUTTON1, name: tr.followsTap ? "DoubleClick" : "Click")
+        // After a double-click, start over (a third tap is a plain click).
+        lastTap = tr.followsTap ? nil : (t.timestamp, tr.lastLocation)
+    }
+
+    private func abortTrack() {
+        cancelHold()
+        if let tr = track, tr.holding { releaseHold(tr) }
+        track = nil
+        lastTap = nil
+    }
+
+    private func cancelHold() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(beginHold), object: nil)
+    }
+
+    /// Tap, then touch and hold still: press and keep holding the left button.
+    @objc private func beginHold() {
+        guard var tr = track, !tr.moved, !tr.holding else { return }
+        tr.holding = true
+        track = tr
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        engine?.mouse(GL_PTR_DOWN | GL_PTR_BUTTON1, x: Int(pointer.x), y: Int(pointer.y))
+        setCursorPressed(true)
+    }
+
+    private func releaseHold(_ tr: TouchTrack) {
+        engine?.mouse(GL_PTR_BUTTON1, x: Int(pointer.x), y: Int(pointer.y))
+        setCursorPressed(false)
+        onInputToken?("\(tr.dragged ? "Drag to" : "LongPress") \(Int(pointer.x)),\(Int(pointer.y))")
+    }
+
+    // Mouse / trackpad buttons press and release the remote buttons directly.
+    private func mouseDown(_ t: UITouch, event: UIEvent?) {
+        let mask = event?.buttonMask ?? .primary
+        let button = mask.contains(.secondary) ? GL_PTR_BUTTON2
+            : (mask.contains(.button(3)) ? GL_PTR_BUTTON3 : GL_PTR_BUTTON1)
+        if button == GL_PTR_BUTTON1 { becomeFirstResponderIfNeeded() }
+        movePointer(toView: t.location(in: self))
+        mouseButtons[ObjectIdentifier(t)] = button
+        engine?.mouse(GL_PTR_DOWN | button, x: Int(pointer.x), y: Int(pointer.y))
+        setCursorPressed(true)
+    }
+
+    private func mouseUp(_ t: UITouch, cancelled: Bool) {
+        guard let button = mouseButtons.removeValue(forKey: ObjectIdentifier(t)) else { return }
+        if !cancelled { movePointer(toView: t.location(in: self)) }
+        engine?.mouse(button, x: Int(pointer.x), y: Int(pointer.y))
+        setCursorPressed(!mouseButtons.isEmpty)
+        let name = button == GL_PTR_BUTTON2 ? "RightClick" : (button == GL_PTR_BUTTON3 ? "MiddleClick" : "Click")
+        onInputToken?("\(name) \(Int(pointer.x)),\(Int(pointer.y))")
+    }
+
+    // MARK: Pointer movement and clicks
+
+    private func click(button: Int, name: String) {
+        let x = Int(pointer.x), y = Int(pointer.y)
+        engine?.mouse(GL_PTR_MOVE, x: x, y: y)
+        engine?.mouse(GL_PTR_DOWN | button, x: x, y: y)
+        engine?.mouse(button, x: x, y: y)
+        flashCursor()
+        onInputToken?("\(name) \(x),\(y)")
+    }
+
+    /// Absolute: pencil, mouse and hover put the pointer where they are.
+    private func movePointer(toView p: CGPoint) {
+        guard desktopSize.width > 0 else { return }
+        setPointer(desktopPoint(p))
+    }
+
+    /// Relative: a finger slides the pointer like a trackpad, a little faster when moving quickly.
+    private func movePointer(byView d: CGPoint) {
+        let r = displayedRect
+        guard desktopSize.width > 0, r.width > 0 else { return }
+        let speed = hypot(d.x, d.y)
+        let accel = 1.0 + min(1.5, speed / 25)
+        let scale = desktopSize.width / r.width * accel
+        setPointer(CGPoint(x: pointer.x + d.x * scale, y: pointer.y + d.y * scale))
+        keepPointerVisible()
+    }
+
+    private func setPointer(_ p: CGPoint) {
+        pointer = CGPoint(x: min(desktopSize.width - 1, max(0, p.x)), y: min(desktopSize.height - 1, max(0, p.y)))
+        pointerPlaced = true
+        engine?.mouse(GL_PTR_MOVE, x: Int(pointer.x), y: Int(pointer.y))
+        updateCursor()
+    }
+
+    /// The pointer's position in this view.
+    private func viewPoint(forDesktop p: CGPoint) -> CGPoint {
+        let r = displayedRect
+        guard desktopSize.width > 0, desktopSize.height > 0 else { return .zero }
+        return CGPoint(x: r.minX + p.x / desktopSize.width * r.width,
+                       y: r.minY + p.y / desktopSize.height * r.height)
+    }
+
+    /// When zoomed in, scroll the view so a finger-driven pointer never leaves the screen.
+    private func keepPointerVisible() {
+        guard zoom > 1.01 else { return }
+        let v = viewPoint(forDesktop: pointer)
+        let inset = bounds.insetBy(dx: 40, dy: 40)
+        var dx: CGFloat = 0, dy: CGFloat = 0
+        if v.x < inset.minX { dx = inset.minX - v.x } else if v.x > inset.maxX { dx = inset.maxX - v.x }
+        if v.y < inset.minY { dy = inset.minY - v.y } else if v.y > inset.maxY { dy = inset.maxY - v.y }
+        guard dx != 0 || dy != 0 else { return }
+        panOffset.x += dx
+        panOffset.y += dy
+        clampPan()
+        imageLayer.frame = displayedRect
+        updateCursor()
+    }
+
+    // MARK: Cursor drawing
+
+    private static func makeCursorLayer() -> CAShapeLayer {
+        let arrow = UIBezierPath()
+        arrow.move(to: .zero)
+        arrow.addLine(to: CGPoint(x: 0, y: 18))
+        arrow.addLine(to: CGPoint(x: 4.5, y: 13.8))
+        arrow.addLine(to: CGPoint(x: 7.6, y: 20.6))
+        arrow.addLine(to: CGPoint(x: 10.6, y: 19.3))
+        arrow.addLine(to: CGPoint(x: 7.6, y: 12.6))
+        arrow.addLine(to: CGPoint(x: 13.2, y: 12.6))
+        arrow.close()
+        let layer = CAShapeLayer()
+        layer.path = arrow.cgPath
+        layer.fillColor = UIColor.white.cgColor
+        layer.strokeColor = UIColor.black.cgColor
+        layer.lineWidth = 1.2
+        layer.lineJoin = .round
+        layer.bounds = CGRect(x: 0, y: 0, width: 14, height: 22)
+        layer.anchorPoint = .zero                // the arrow's tip is the hot spot
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.45
+        layer.shadowRadius = 1.5
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        layer.zPosition = 10
+        layer.isHidden = true
+        layer.actions = ["position": NSNull(), "hidden": NSNull(), "fillColor": NSNull(), "transform": NSNull()]
+        return layer
+    }
+
+    private func updateCursor() {
+        guard pointerPlaced, desktopSize.width > 0 else { cursorLayer.isHidden = true; return }
+        cursorLayer.isHidden = false
+        cursorLayer.position = viewPoint(forDesktop: pointer)
+    }
+
+    private func setCursorPressed(_ pressed: Bool) {
+        cursorLayer.fillColor = (pressed ? UIColor(white: 0.72, alpha: 1) : UIColor.white).cgColor
+        cursorLayer.setAffineTransform(pressed ? CGAffineTransform(scaleX: 0.88, y: 0.88) : .identity)
+    }
+
+    /// A brief press animation so taps are visible.
+    private func flashCursor() {
+        setCursorPressed(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in
+            guard let self, self.track?.holding != true, self.mouseButtons.isEmpty else { return }
+            self.setCursorPressed(false)
+        }
+    }
+
+    // MARK: Two-finger gestures, wheel, zoom, hover
+
+    @objc private func handleTwoFingerTap(_ g: UITapGestureRecognizer) {
+        abortTrack()
+        click(button: GL_PTR_BUTTON2, name: "RightClick")
     }
 
     @objc private func handleTwoFingerPan(_ g: UIPanGestureRecognizer) {
@@ -205,24 +462,23 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             panOffset.y += t.y
             setNeedsLayout()
         } else {
-            sendScroll(t.y, at: g.location(in: self))
+            sendScroll(t.y)
         }
     }
 
     @objc private func handleScroll(_ g: UIPanGestureRecognizer) {
         let t = g.translation(in: self)
         g.setTranslation(.zero, in: self)
-        sendScroll(t.y, at: g.location(in: self))
+        sendScroll(t.y)
     }
 
-    /// Natural scrolling: content follows the fingers. 120 units = one wheel notch.
-    private func sendScroll(_ dy: CGFloat, at location: CGPoint) {
+    /// Natural scrolling at the pointer: content follows the fingers. 120 units = one wheel notch.
+    private func sendScroll(_ dy: CGFloat) {
         scrollRemainder += dy * 4
         let units = Int(scrollRemainder)
         guard units != 0 else { return }
         scrollRemainder -= CGFloat(units)
-        let p = desktopPoint(location)
-        engine?.wheel(max(-255, min(255, units)), horizontal: false, x: Int(p.x), y: Int(p.y))
+        engine?.wheel(max(-255, min(255, units)), horizontal: false, x: Int(pointer.x), y: Int(pointer.y))
     }
 
     @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
@@ -235,9 +491,10 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         }
     }
 
+    /// Mouse, trackpad and Apple Pencil hover move the pointer directly.
     @objc private func handleHover(_ g: UIHoverGestureRecognizer) {
-        guard g.state == .began || g.state == .changed else { return }
-        move(to: desktopPoint(g.location(in: self)))
+        guard g.state == .began || g.state == .changed, track == nil else { return }
+        movePointer(toView: g.location(in: self))
     }
 
     // MARK: - Keyboard

@@ -19,6 +19,7 @@ private struct BuiltInRDPView: View {
     @ObservedObject var model: RDPSessionModel
     var onClose: () -> Void
     @Environment(\.displayScale) private var displayScale
+    @State private var showControls = false
 
     var body: some View {
         GeometryReader { geo in
@@ -49,6 +50,7 @@ private struct BuiltInRDPView: View {
                     Button { model.sendCtrlAltDel() } label: { Label("Send Ctrl+Alt+Del", systemImage: "command") }
                         .disabled(model.status != .connected)
                     Button { model.canvas.resetZoom() } label: { Label("Reset Zoom", systemImage: "arrow.down.right.and.arrow.up.left") }
+                    Button { showControls = true } label: { Label("Pointer Controls", systemImage: "cursorarrow.click") }
                     Section {
                         if model.status.isLive {
                             Button(role: .destructive) { model.disconnect() } label: {
@@ -63,6 +65,21 @@ private struct BuiltInRDPView: View {
                     Label("Session", systemImage: "ellipsis.circle")
                 }
             }
+        }
+        .alert("Pointer Controls", isPresented: $showControls) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("""
+            Move: slide a finger anywhere (like a trackpad), touch with Apple Pencil, or use a mouse or trackpad.
+
+            Tap: click at the pointer.
+            Tap twice: double-click.
+            Tap, then touch and hold still: long press. Keep holding and slide to drag; lift to let go.
+
+            Two-finger tap: right-click.
+            Two-finger slide: scroll (moves the view when zoomed in).
+            Pinch: zoom.
+            """)
         }
         .alert(model.certificatePrompt?.changed == true ? "Warning: Certificate Changed" : "Trust This Computer?",
                isPresented: Binding(get: { model.certificatePrompt != nil },
