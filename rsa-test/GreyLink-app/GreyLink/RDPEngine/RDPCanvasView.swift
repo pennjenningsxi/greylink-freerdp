@@ -249,7 +249,9 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate, UIPo
         }
         track = TouchTrack(touch: t, isPencil: pencil, startLocation: loc, startTime: t.timestamp,
                            followsTap: follows, lastLocation: loc)
-        if pencil { movePointer(toView: loc) }
+        // The second tap of a double-click stays where the first one clicked:
+        // Windows only counts a double-click if both land within a few pixels.
+        if pencil && !follows { movePointer(toView: loc) }
         if follows { perform(#selector(beginHold), with: nil, afterDelay: Self.holdDuration) }
     }
 
@@ -284,7 +286,7 @@ final class RDPCanvasView: UIView, UIKeyInput, UIGestureRecognizerDelegate, UIPo
         }
         guard !tr.moved, t.timestamp - tr.startTime < Self.maxTapDuration else { return }
         becomeFirstResponderIfNeeded()
-        if tr.isPencil { movePointer(toView: tr.lastLocation) }
+        if tr.isPencil && !tr.followsTap { movePointer(toView: tr.lastLocation) }
         click(button: GL_PTR_BUTTON1, name: tr.followsTap ? "DoubleClick" : "Click")
         // After a double-click, start over (a third tap is a plain click).
         lastTap = tr.followsTap ? nil : (t.timestamp, tr.lastLocation)
