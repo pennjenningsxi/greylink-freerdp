@@ -32,7 +32,7 @@ final class SCPSessionModel: SSHSessionModel {
         /// Every file in the transfer (relative path and size), for the session log.
         var loggedFiles: [LoggedFile] = []
         /// Where downloads were saved (folder name), for the session log.
-        var localFolderName = 
+        var localFolderName = ""
         fileprivate var task: Task<Void, Never>?
 
         // Speed measurement
