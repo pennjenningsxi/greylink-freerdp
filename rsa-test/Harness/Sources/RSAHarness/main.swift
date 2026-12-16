@@ -8,7 +8,7 @@ import Foundation
 import NIOCore
 import NIOPosix
 import NIOSSH
-import CryptoKit   // same types as swift-crypto on Apple platforms (for Ed25519 keys)
+import Crypto
 
 // MARK: - Key files (same formats GreyLink accepts)
 

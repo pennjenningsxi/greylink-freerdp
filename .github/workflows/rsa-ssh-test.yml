@@ -8,7 +8,31 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  linux:
+    # Same unit tests and OpenSSH interop on Linux (swift-crypto uses BoringSSL there).
+    runs-on: ubuntu-24.04
+    container: swift:6.0-noble
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSSH
+        run: |
+          apt-get update -qq && apt-get install -y -qq openssh-server openssh-client > /dev/null
+          mkdir -p /run/sshd && chmod 755 /run/sshd
+          swift --version; ssh -V
+      - name: SwiftNIO SSH unit tests (regression)
+        working-directory: rsa-test/NIOSSH-RSA
+        run: swift test 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Build test harness
+        working-directory: rsa-test/Harness
+        run: swift build -c release 2>&1 | tail -40; test ${PIPESTATUS[0]} -eq 0
+        shell: bash
+      - name: Interop with OpenSSH
+        run: rsa-test/run-interop.sh
+        shell: bash
+
+  macos:
     runs-on: macos-15
     timeout-minutes: 60
     steps:

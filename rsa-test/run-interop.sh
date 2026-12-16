@@ -35,9 +35,9 @@ start_sshd() {   # $1 = scenario name, rest = extra config lines
     [[ "$VER" -ge 98 ]] && echo "PerSourcePenalties no"
     for line in "$@"; do echo "$line"; done
   } > "$cfg"
-  /usr/sbin/sshd -D -e -f "$cfg" > "$W/sshd_$name.log" 2>&1 &
+  "$(command -v sshd || echo /usr/sbin/sshd)" -D -e -f "$cfg" > "$W/sshd_$name.log" 2>&1 &
   SSHD=$!
-  for _ in $(seq 1 50); do nc -z 127.0.0.1 $PORT 2>/dev/null && return 0; sleep 0.1; done
+  for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/$PORT) 2>/dev/null && return 0; sleep 0.1; done
   echo "sshd for $name did not start:"; cat "$W/sshd_$name.log"; return 1
 }
 stop_sshd() { kill "$SSHD" 2>/dev/null; wait "$SSHD" 2>/dev/null; sleep 0.3; }
