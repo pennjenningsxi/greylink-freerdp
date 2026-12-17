@@ -20,6 +20,14 @@ struct ConnectionEditorView: View {
         _portText = State(initialValue: String(initial.port))
     }
 
+    private func macroBinding(_ i: Int) -> Binding<String> {
+        Binding(get: { draft.macros.indices.contains(i) ? draft.macros[i] : "" },
+                set: { value in
+                    while draft.macros.count < Connection.macroCount { draft.macros.append("") }
+                    draft.macros[i] = value
+                })
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -65,7 +73,7 @@ struct ConnectionEditorView: View {
                 } footer: {
                     Text(draft.kind == .rdp
                          ? "The username is passed to the RDP client. The password can be copied from the session screen."
-                         : "Passwords are stored in the iOS Keychain on this device only.")
+                         : "Passwords are stored in the iOS Keychain.")
                 }
 
                 if draft.kind != .rdp {
@@ -113,6 +121,22 @@ struct ConnectionEditorView: View {
                         Text("When Opened in Windows App")
                     } footer: {
                         Text("GreyLink runs RDP sessions itself. These options apply only if Settings › Open RDP in Windows App is on.")
+                    }
+                }
+
+                if draft.kind == .ssh {
+                    Section {
+                        ForEach(0..<Connection.macroCount, id: \.self) { i in
+                            TextField("Macro \(i + 1)", text: macroBinding(i), axis: .vertical)
+                                .font(.system(.body, design: .monospaced))
+                                .lineLimit(1...5)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        }
+                    } header: {
+                        Text("Macros")
+                    } footer: {
+                        Text("Text you can paste into this connection's SSH sessions: it appears wherever Paste does. End a macro with a new line (Return) to run it as a command when pasted.")
                     }
                 }
 

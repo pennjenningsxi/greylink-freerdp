@@ -18,6 +18,10 @@ import SwiftTerm
 final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate {
     private weak var terminalView: TerminalView?
     private let onPaste: (String) -> Void
+    private let macros: () -> [TerminalMacro]
+    /// A hold that ended without dragging shows Paste (and macros) at this point instead of a selection.
+    private var pasteMenuPoint: CGPoint?
+    private var dragged = false
 
     private let highlight = CAShapeLayer()
     private var editMenu: UIEditMenuInteraction?
@@ -28,9 +32,11 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
 
     var hasSelection: Bool { anchor != nil && head != nil }
 
-    init(terminalView: TerminalView, onPaste: @escaping (String) -> Void) {
+    init(terminalView: TerminalView, onPaste: @escaping (String) -> Void,
+         macros: @escaping () -> [TerminalMacro]) {
         self.terminalView = terminalView
         self.onPaste = onPaste
+        self.macros = macros
         super.init()
         install(on: terminalView)
     }
@@ -156,6 +162,7 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
     }
 
     func clear() {
+        pasteMenuPoint = nil
         anchor = nil
         head = nil
         stopAutoScroll()
@@ -179,6 +186,8 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
 
     private func begin(at point: CGPoint) {
         editMenu?.dismissMenu()
+        pasteMenuPoint = nil
+        dragged = false
         let p = cell(at: point)
         anchor = p
         head = p
@@ -190,13 +199,23 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
         guard anchor != nil else { return }
         lastDragPoint = point
         head = cell(at: point)
+        if head != anchor { dragged = true }
         redraw()
         updateAutoScroll()
     }
 
     private func finish() {
         stopAutoScroll()
-        if hasSelection { showMenu() }
+        guard hasSelection else { return }
+        if dragged {
+            showMenu()
+        } else {
+            // Hold without dragging: offer Paste and the macros here, like iOS text fields.
+            let point = lastDragPoint
+            clear()
+            pasteMenuPoint = point
+            editMenu?.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
+        }
     }
 
     private func showMenu() {
@@ -293,6 +312,10 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
+        if pasteMenuPoint != nil {
+            let items = pasteActions()
+            return items.isEmpty ? nil : UIMenu(children: items)
+        }
         guard hasSelection else { return nil }
         let copy = UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             self?.copyToClipboard()
@@ -306,12 +329,32 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
         let all = UIAction(title: "Select All", image: UIImage(systemName: "selection.pin.in.out")) { [weak self] _ in
             self?.selectAll()
         }
-        return UIMenu(children: [copy, paste, all])
+        return UIMenu(children: [copy, paste, all] + pasteActions())
+    }
+
+    /// Paste from the clipboard, then one item per macro.
+    private func pasteActions() -> [UIMenuElement] {
+        var items: [UIMenuElement] = []
+        if UIPasteboard.general.hasStrings {
+            items.append(UIAction(title: "Paste", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
+                guard let self, let text = UIPasteboard.general.string else { return }
+                self.clear()
+                self.onPaste(text)
+            })
+        }
+        for macro in macros() {
+            items.append(UIAction(title: macro.menuTitle, image: UIImage(systemName: macro.systemImage)) { [weak self] _ in
+                self?.clear()
+                self?.onPaste(macro.text)
+            })
+        }
+        return items
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction,
                              targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
         guard let view = terminalView else { return .null }
+        if let p = pasteMenuPoint { return CGRect(x: p.x - 1, y: p.y - 1, width: 2, height: 2) }
         let visible = CGRect(origin: view.contentOffset, size: view.bounds.size)
         let r = selectionRect.intersection(visible)
         return r.isNull ? .null : r

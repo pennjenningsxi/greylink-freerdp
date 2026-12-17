@@ -26,12 +26,15 @@ final class TerminalSessionModel: SSHSessionModel {
         terminalView.backgroundColor = .black
         super.init(connection: connection, credentials: credentials, knownHosts: knownHosts, connections: connections)
         terminalView.terminalDelegate = delegateProxy
+        // The container sizes the terminal to the visible area itself; no automatic scroll insets.
+        terminalView.contentInsetAdjustmentBehavior = .never
         // A mouse click-and-drag selects text instead of scrolling; fingers still scroll.
         terminalView.panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue),
                                                                NSNumber(value: UITouch.TouchType.pencil.rawValue)]
-        dragSelection = TerminalDragSelection(terminalView: terminalView) { [weak self] text in
-            self?.paste(text)
-        }
+        dragSelection = TerminalDragSelection(
+            terminalView: terminalView,
+            onPaste: { [weak self] text in self?.paste(text) },
+            macros: { [weak self] in self?.macros ?? [] })
         applyFont()
     }
 
@@ -153,6 +156,11 @@ final class TerminalSessionModel: SSHSessionModel {
     func paste(_ text: String) {
         guard !text.isEmpty else { return }
         terminalView.send(txt: text)
+    }
+
+    /// This connection's macros, read fresh so edits apply to open sessions.
+    var macros: [TerminalMacro] {
+        (connections.connection(id: connection.id) ?? connection).definedMacros
     }
 
     /// Pastes the clipboard into the session.

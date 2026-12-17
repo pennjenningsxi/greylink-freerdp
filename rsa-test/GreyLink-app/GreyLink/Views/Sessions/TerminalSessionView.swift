@@ -5,6 +5,8 @@ struct TerminalSessionView: View {
     @ObservedObject var model: TerminalSessionModel
     var onClose: () -> Void
     @State private var selectionSnapshot: SelectionSnapshot?
+    /// Observed so the Paste menu shows macro edits straight away.
+    @EnvironmentObject private var connections: ConnectionStore
 
     private struct SelectionSnapshot: Identifiable {
         let id = UUID()
@@ -49,6 +51,10 @@ struct TerminalSessionView: View {
                         Button { model.copySelection() } label: { Label("Copy Selection", systemImage: "doc.on.doc") }
                         Button { model.pasteClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
                             .disabled(model.status != .connected)
+                        ForEach(model.macros) { macro in
+                            Button { model.paste(macro.text) } label: { Label(macro.menuTitle, systemImage: macro.systemImage) }
+                                .disabled(model.status != .connected)
+                        }
                     }
                     Section("Text Size") {
                         Button { model.adjustFont(by: 1) } label: { Label("Larger", systemImage: "textformat.size.larger") }
@@ -105,7 +111,8 @@ struct TerminalSessionView: View {
         }
         .overlay(alignment: .top) { SecurityWarningBanner(model: model) }
         .sheet(item: $selectionSnapshot) { snap in
-            TerminalTextSelectionView(text: snap.text, topLine: snap.topLine, fontSize: model.fontSize) { text in
+            TerminalTextSelectionView(text: snap.text, topLine: snap.topLine, fontSize: model.fontSize,
+                                      macros: model.macros) { text in
                 model.paste(text)
             }
         }
@@ -150,6 +157,11 @@ private struct TerminalHost: UIViewRepresentable {
 final class TerminalContainerView: UIView {
     private weak var terminal: UIView?
     private var lastSize: CGSize = .zero
+    /// How much of this view the keyboard (with its Esc / Ctrl / arrow bar, or the shortcut bar
+    /// shown with a hardware keyboard) covers. The terminal stops above it so the bottom lines
+    /// and the prompt never sit underneath.
+    private var keyboardOverlap: CGFloat = 0
+    private var keyboardFrame: CGRect?
     /// Tells the session the screen scale so it can pick a pixel-aligned font size.
     var onScaleChange: (@MainActor (CGFloat) -> Void)?
 
@@ -166,6 +178,42 @@ final class TerminalContainerView: UIView {
         registerForTraitChanges([UITraitDisplayScale.self]) { (view: TerminalContainerView, _: UITraitCollection) in
             view.refresh()
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)),
+                                               name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden(_:)),
+                                               name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    @objc private func keyboardChanged(_ note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        keyboardFrame = frame
+        updateKeyboardOverlap()
+    }
+
+    @objc private func keyboardHidden(_ note: Notification) {
+        keyboardFrame = nil
+        updateKeyboardOverlap()
+    }
+
+    /// The keyboard frame is in screen coordinates; measure how far it reaches into this view.
+    private func updateKeyboardOverlap() {
+        var overlap: CGFloat = 0
+        if let kb = keyboardFrame, let screen = window?.windowScene?.screen {
+            let local = screen.coordinateSpace.convert(kb, to: self)
+            // Only a keyboard docked across this view counts (not a floating iPad keyboard).
+            if local.minX <= bounds.minX + 1, local.maxX >= bounds.maxX - 1, local.minY < bounds.maxY {
+                overlap = max(0, bounds.maxY - max(local.minY, bounds.minY))
+            }
+        }
+        if overlap != keyboardOverlap {
+            keyboardOverlap = overlap
+            setNeedsLayout()
+        }
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -190,7 +238,10 @@ final class TerminalContainerView: UIView {
         let dx = (originInWindow.x * s).rounded() / s - originInWindow.x
         let dy = (originInWindow.y * s).rounded() / s - originInWindow.y
         let width = ((bounds.width - dx) * s).rounded(.down) / s
-        let height = ((bounds.height - dy) * s).rounded(.down) / s
+        // Keep the bottom rows clear of the keyboard and anything else covering the bottom edge.
+        updateKeyboardOverlap()
+        let covered = max(keyboardOverlap, safeAreaInsets.bottom)
+        let height = ((bounds.height - dy - covered) * s).rounded(.down) / s
         let frame = CGRect(x: dx, y: dy, width: max(width, 0), height: max(height, 0))
         if terminal.frame != frame { terminal.frame = frame }
         if frame.size != lastSize {

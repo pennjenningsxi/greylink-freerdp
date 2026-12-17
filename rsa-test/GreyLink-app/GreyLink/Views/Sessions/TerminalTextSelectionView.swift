@@ -8,6 +8,7 @@ struct TerminalTextSelectionView: View {
     let text: String
     let topLine: Int
     let fontSize: Double
+    var macros: [TerminalMacro] = []
     let onPaste: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -15,7 +16,7 @@ struct TerminalTextSelectionView: View {
 
     var body: some View {
         NavigationStack {
-            SelectableTerminalText(text: text, topLine: topLine, fontSize: fontSize) { selection in
+            SelectableTerminalText(text: text, topLine: topLine, fontSize: fontSize, macros: macros) { selection in
                 onPaste(selection)
                 dismiss()
             }
@@ -53,9 +54,10 @@ private struct SelectableTerminalText: UIViewRepresentable {
     let text: String
     let topLine: Int
     let fontSize: Double
+    let macros: [TerminalMacro]
     let onPaste: (String) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(onPaste: onPaste) }
+    func makeCoordinator() -> Coordinator { Coordinator(onPaste: onPaste, macros: macros) }
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -79,7 +81,11 @@ private struct SelectableTerminalText: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         let onPaste: (String) -> Void
-        init(onPaste: @escaping (String) -> Void) { self.onPaste = onPaste }
+        let macros: [TerminalMacro]
+        init(onPaste: @escaping (String) -> Void, macros: [TerminalMacro]) {
+            self.onPaste = onPaste
+            self.macros = macros
+        }
 
         /// Opens at the same place the terminal was showing.
         func scrollToTopLine(_ line: Int, in view: UITextView) {
@@ -111,7 +117,12 @@ private struct SelectableTerminalText: UIViewRepresentable {
             let paste = UIAction(title: "Paste to Terminal", image: UIImage(systemName: "arrow.down.doc")) { [weak self] _ in
                 self?.onPaste(selected)
             }
-            return UIMenu(children: suggestedActions + [paste])
+            let macroItems: [UIMenuElement] = macros.map { macro in
+                UIAction(title: macro.menuTitle, image: UIImage(systemName: macro.systemImage)) { [weak self] _ in
+                    self?.onPaste(macro.text)
+                }
+            }
+            return UIMenu(children: suggestedActions + [paste] + macroItems)
         }
     }
 }

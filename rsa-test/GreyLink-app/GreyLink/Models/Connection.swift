@@ -117,6 +117,8 @@ struct Connection: Identifiable, Codable, Hashable {
     /// Default remote folder for SCP browsing and uploads.
     var scpRemoteDirectory: String = "~"
     var rdp: RDPOptions = RDPOptions()
+    /// Up to three snippets of text that can be pasted into this connection's SSH sessions.
+    var macros: [String] = Connection.emptyMacros
     var createdAt: Date = Date()
     var lastConnectedAt: Date?
 
@@ -146,7 +148,17 @@ struct Connection: Identifiable, Codable, Hashable {
     // Tolerant decoding so profiles survive future app updates that add fields.
     enum CodingKeys: String, CodingKey {
         case id, name, kind, host, port, credentialID, sshKeyID, notes, isFavorite,
-             scpRemoteDirectory, rdp, createdAt, lastConnectedAt
+             scpRemoteDirectory, rdp, macros, createdAt, lastConnectedAt
+    }
+
+    static let macroCount = 3
+    static let emptyMacros = Array(repeating: "", count: macroCount)
+
+    /// The macros that have text, numbered from 1.
+    var definedMacros: [TerminalMacro] {
+        macros.prefix(Self.macroCount).enumerated().compactMap { i, text in
+            text.isEmpty ? nil : TerminalMacro(number: i + 1, text: text)
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -162,7 +174,26 @@ struct Connection: Identifiable, Codable, Hashable {
         isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
         scpRemoteDirectory = try c.decodeIfPresent(String.self, forKey: .scpRemoteDirectory) ?? "~"
         rdp = try c.decodeIfPresent(RDPOptions.self, forKey: .rdp) ?? RDPOptions()
+        let saved = try c.decodeIfPresent([String].self, forKey: .macros) ?? []
+        macros = Array((saved + Self.emptyMacros).prefix(Self.macroCount))
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         lastConnectedAt = try c.decodeIfPresent(Date.self, forKey: .lastConnectedAt)
     }
+}
+
+/// A saved snippet of text for pasting into an SSH session.
+struct TerminalMacro: Identifiable, Hashable {
+    let number: Int
+    let text: String
+    var id: Int { number }
+
+    /// "Macro 1: ls -la" (first line, shortened) for menus.
+    var menuTitle: String {
+        let firstLine = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let trimmed = firstLine.trimmingCharacters(in: .whitespaces)
+        let short = trimmed.count > 28 ? String(trimmed.prefix(27)) + "…" : trimmed
+        return short.isEmpty ? "Macro \(number)" : "Macro \(number): \(short)"
+    }
+
+    var systemImage: String { "\(number).square" }
 }
