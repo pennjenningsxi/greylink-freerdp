@@ -3,7 +3,8 @@ import SwiftTerm
 
 /// Traditional drag selection directly in the terminal:
 ///
-/// * **Finger or Apple Pencil:** touch and hold briefly, then drag across the text without lifting.
+/// * **Finger or Apple Pencil:** hold for a moment, then drag across the text without lifting.
+///   A swipe that starts moving straight away still scrolls.
 /// * **Mouse or trackpad:** click and drag.
 ///
 /// The selection is highlighted over the text. Dragging past the top or bottom edge scrolls.
@@ -37,7 +38,7 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
     // MARK: - Setup
 
     private func install(on view: TerminalView) {
-        highlight.fillColor = UIColor(red: 0.45, green: 0.62, blue: 1.0, alpha: 0.38).cgColor
+        highlight.fillColor = UIColor(red: 0.40, green: 0.60, blue: 1.0, alpha: 0.45).cgColor
         highlight.zPosition = 50
         highlight.actions = ["path": NSNull(), "hidden": NSNull()]
         view.layer.addSublayer(highlight)
@@ -48,12 +49,15 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
         }
 
         let press = UILongPressGestureRecognizer(target: self, action: #selector(handlePress(_:)))
-        press.minimumPressDuration = 0.35
-        press.allowableMovement = 12
+        press.minimumPressDuration = 0.3
+        press.allowableMovement = 20      // a steady hold can wobble a little without being cancelled
         press.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue),
                                    NSNumber(value: UITouch.TouchType.pencil.rawValue)]
         press.delegate = self
         view.addGestureRecognizer(press)
+        // Scrolling waits until the hold has clearly not happened (the finger moved first),
+        // so a hold always becomes a selection instead of being taken over by the scroll.
+        view.panGestureRecognizer.require(toFail: press)
 
         let mouseDrag = UIPanGestureRecognizer(target: self, action: #selector(handleMouseDrag(_:)))
         mouseDrag.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
@@ -64,6 +68,12 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
         tap.delegate = self
         tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
+
+        // A hold that ends without moving must not also count as a tap (which would clear the
+        // selection or move the cursor). Quick taps aren't delayed: lifting early fails the hold.
+        for g in view.gestureRecognizers ?? [] where g is UITapGestureRecognizer {
+            g.require(toFail: press)
+        }
 
         let menu = UIEditMenuInteraction(delegate: self)
         view.addInteraction(menu)

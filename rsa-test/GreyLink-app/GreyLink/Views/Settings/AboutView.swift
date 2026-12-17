@@ -43,7 +43,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 20") {
+            Section("What's New in Build 21") {
+                Label("Hold and drag to select terminal text: more reliable, no longer interrupted by scrolling", systemImage: "hand.draw")
+            }
+
+            Section("Build 20") {
                 Label("Drag to select in the terminal: touch and hold, then drag (or click and drag with a mouse)", systemImage: "text.cursor")
                 Label("Copy, Paste to Terminal and Select All when you let go; ⌘C copies", systemImage: "doc.on.doc")
             }
