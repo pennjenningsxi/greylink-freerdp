@@ -37,9 +37,16 @@ struct TerminalSessionView: View {
                     Label("Select Text", systemImage: "character.cursor.ibeam")
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
+                .background {
+                    Button("Copy") { model.copySelection() }
+                        .keyboardShortcut("c", modifiers: .command)
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
                 Menu {
                     Section("Text") {
                         Button(action: openSelection) { Label("Select Text…", systemImage: "character.cursor.ibeam") }
+                        Button { model.copySelection() } label: { Label("Copy Selection", systemImage: "doc.on.doc") }
                         Button { model.pasteClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
                             .disabled(model.status != .connected)
                     }

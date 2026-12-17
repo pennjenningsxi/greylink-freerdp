@@ -14,6 +14,8 @@ final class TerminalSessionModel: SSHSessionModel {
     private var cols = 80
     private var rows = 24
     private lazy var delegateProxy = TerminalDelegateProxy(owner: self)
+    /// Press-and-drag (finger, pencil) and click-and-drag (mouse) selection in the terminal.
+    private(set) var dragSelection: TerminalDragSelection?
 
     override init(connection: Connection, credentials: CredentialStore, knownHosts: KnownHostsStore, connections: ConnectionStore) {
         terminalView = TerminalView(frame: CGRect(x: 0, y: 0, width: 640, height: 480))
@@ -24,7 +26,22 @@ final class TerminalSessionModel: SSHSessionModel {
         terminalView.backgroundColor = .black
         super.init(connection: connection, credentials: credentials, knownHosts: knownHosts, connections: connections)
         terminalView.terminalDelegate = delegateProxy
+        // A mouse click-and-drag selects text instead of scrolling; fingers still scroll.
+        terminalView.panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue),
+                                                               NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        dragSelection = TerminalDragSelection(terminalView: terminalView) { [weak self] text in
+            self?.paste(text)
+        }
         applyFont()
+    }
+
+    /// ⌘C: copies the drag selection, or SwiftTerm's own (double-tap) selection if that's active.
+    func copySelection() {
+        if let drag = dragSelection, drag.hasSelection {
+            drag.copy()
+        } else if terminalView.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil) {
+            terminalView.copy(nil)
+        }
     }
 
     override func didAuthenticate(_ client: SSHConnection) async throws {

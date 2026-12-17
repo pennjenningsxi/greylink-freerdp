@@ -43,7 +43,12 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 19") {
+            Section("What's New in Build 20") {
+                Label("Drag to select in the terminal: touch and hold, then drag (or click and drag with a mouse)", systemImage: "text.cursor")
+                Label("Copy, Paste to Terminal and Select All when you let go; ⌘C copies", systemImage: "doc.on.doc")
+            }
+
+            Section("Build 19") {
                 Label("Select Text in SSH sessions: native iOS selection, Copy, and Paste to Terminal", systemImage: "character.cursor.ibeam")
                 Label("Paste from the clipboard in the Session menu", systemImage: "doc.on.clipboard")
             }
