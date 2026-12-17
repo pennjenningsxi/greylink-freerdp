@@ -43,7 +43,12 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 15") {
+            Section("What's New in Build 16") {
+                Label("Session tabs across the top: run SSH, SCP and RDP sessions side by side", systemImage: "rectangle.stack")
+                Label("+ opens a new session; long-press a tab for more; drag to reorder", systemImage: "plus.rectangle.on.rectangle")
+            }
+
+            Section("Build 15") {
                 Label("RDP mouse pointer: move it with a finger (like a trackpad), Apple Pencil or a mouse", systemImage: "cursorarrow.motionlines")
                 Label("Tap = click, tap twice = double-click, tap then hold = long press and drag", systemImage: "hand.tap")
             }

@@ -82,6 +82,14 @@ final class SessionManager: ObservableObject {
         sessions.removeAll { $0.id == id }
     }
 
+    /// Reorders tabs: the dragged session takes the place of the tab it was dropped on.
+    func move(id: UUID, onto target: UUID) {
+        guard id != target, let from = sessions.firstIndex(where: { $0.id == id }),
+              let to = sessions.firstIndex(where: { $0.id == target }) else { return }
+        let item = sessions.remove(at: from)
+        sessions.insert(item, at: to)
+    }
+
     func closeAll() {
         for s in sessions { close(id: s.id) }
     }

@@ -42,6 +42,19 @@ struct DetailView: View {
     @Binding var showNewConnection: Bool
 
     var body: some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // Tabs for every open session, shown whenever at least one is open.
+                if !sessions.sessions.isEmpty {
+                    SessionTabBar(selection: $selection)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy, value: sessions.sessions.isEmpty)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch selection {
         case .none:
             WelcomeView { showNewConnection = true }

@@ -16,10 +16,16 @@ struct SessionContainerView: View {
         }
     }
 
+    /// Closing from the session's own Close button shows the next tab, like closing a browser tab.
     private func close() {
-        let connectionID = session.connection.id
+        let all = sessions.sessions
+        var next: SidebarItem = .connection(session.connection.id)
+        if let i = all.firstIndex(where: { $0.id == session.id }) {
+            if all.indices.contains(i + 1) { next = .session(all[i + 1].id) }
+            else if i > 0 { next = .session(all[i - 1].id) }
+        }
         sessions.close(id: session.id)
-        selection = .connection(connectionID)
+        selection = next
     }
 }
 
