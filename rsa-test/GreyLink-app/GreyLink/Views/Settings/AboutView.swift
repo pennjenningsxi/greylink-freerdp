@@ -43,7 +43,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 17") {
+            Section("What's New in Build 18") {
+                Label("Logins: unused logins are tagged, and can be deleted all at once", systemImage: "person.badge.minus")
+            }
+
+            Section("Build 17") {
                 Label("Optional iCloud sync for logins, SSH keys and connections, through end-to-end encrypted iCloud Keychain", systemImage: "key.icloud")
             }
 
