@@ -43,7 +43,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 22") {
+            Section("What's New in Build 23") {
+                Label("Five named global macros (Settings › Global Macros), listed below each host's macros", systemImage: "text.badge.plus")
+            }
+
+            Section("Build 22") {
                 Label("SSH: the last lines no longer hide under the keyboard bar", systemImage: "keyboard.chevron.compact.down")
                 Label("Three macros per SSH connection, offered wherever Paste is", systemImage: "text.badge.plus")
                 Label("Hold without dragging to Paste or insert a macro", systemImage: "hand.tap")

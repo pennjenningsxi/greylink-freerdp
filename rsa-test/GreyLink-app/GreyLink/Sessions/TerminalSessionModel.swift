@@ -158,9 +158,11 @@ final class TerminalSessionModel: SSHSessionModel {
         terminalView.send(txt: text)
     }
 
-    /// This connection's macros, read fresh so edits apply to open sessions.
+    /// Macros for the paste menus, read fresh so edits apply to open sessions.
+    /// The connection's own macros first, then the global macros.
     var macros: [TerminalMacro] {
         (connections.connection(id: connection.id) ?? connection).definedMacros
+            + GlobalMacroStore.shared.definedMacros
     }
 
     /// Pastes the clipboard into the session.

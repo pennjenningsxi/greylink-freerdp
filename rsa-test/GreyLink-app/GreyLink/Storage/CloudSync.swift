@@ -216,6 +216,7 @@ final class CloudSync: ObservableObject {
             connections?.cloudReset()
             credentials?.cloudReset()
             keys?.cloudReset()
+            GlobalMacroStore.shared.cloudReset()
             stopTimer()
             lastSync = nil
             lastError = nil
@@ -225,9 +226,10 @@ final class CloudSync: ObservableObject {
     /// Pulls every store from iCloud Keychain and uploads anything new on this device.
     func syncNow() {
         guard enabled, let connections, let credentials, let keys else { return }
+        let globals = GlobalMacroStore.shared
         var errors: [String] = []
         // Keys first, then logins (which point at keys), then connections (which point at both).
-        for result in [keys.cloudSync(), credentials.cloudSync(), connections.cloudSync()] {
+        for result in [keys.cloudSync(), credentials.cloudSync(), connections.cloudSync(), globals.cloudSync()] {
             switch result {
             case .synced: break
             case .unavailable: errors.append("iCloud Keychain can't be read right now (is the device locked?).")

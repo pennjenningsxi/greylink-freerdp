@@ -181,19 +181,28 @@ struct Connection: Identifiable, Codable, Hashable {
     }
 }
 
-/// A saved snippet of text for pasting into an SSH session.
+/// A saved snippet of text for pasting into an SSH session: one of the connection's own
+/// macros, or a named global macro (Settings › Global Macros).
 struct TerminalMacro: Identifiable, Hashable {
     let number: Int
     let text: String
-    var id: Int { number }
+    /// Set for global macros; menus show only this name.
+    var globalName: String? = nil
 
-    /// "Macro 1: ls -la" (first line, shortened) for menus.
+    var isGlobal: Bool { globalName != nil }
+    var id: String { "\(isGlobal ? "g" : "h")\(number)" }
+
+    /// Host macros: "Macro 1: ls -la" (first line, shortened). Global macros: just the name.
     var menuTitle: String {
+        if let globalName {
+            let name = globalName.trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? "Global Macro \(number)" : name
+        }
         let firstLine = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         let trimmed = firstLine.trimmingCharacters(in: .whitespaces)
         let short = trimmed.count > 28 ? String(trimmed.prefix(27)) + "…" : trimmed
         return short.isEmpty ? "Macro \(number)" : "Macro \(number): \(short)"
     }
 
-    var systemImage: String { "\(number).square" }
+    var systemImage: String { isGlobal ? "\(number).circle" : "\(number).square" }
 }

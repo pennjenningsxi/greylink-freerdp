@@ -34,6 +34,7 @@ struct GreyLinkApp: App {
                 .environmentObject(SSHKeyStore.shared)
                 .environmentObject(lock)
                 .environmentObject(CloudSync.shared)
+                .environmentObject(GlobalMacroStore.shared)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
         }

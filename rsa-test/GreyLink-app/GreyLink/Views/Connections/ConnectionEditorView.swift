@@ -136,7 +136,7 @@ struct ConnectionEditorView: View {
                     } header: {
                         Text("Macros")
                     } footer: {
-                        Text("Text you can paste into this connection's SSH sessions: it appears wherever Paste does. End a macro with a new line (Return) to run it as a command when pasted.")
+                        Text("Text you can paste into this connection's SSH sessions: it appears wherever Paste does. End a macro with a new line (Return) to run it as a command when pasted. Global macros (Settings › Global Macros) are listed after these.")
                     }
                 }
 

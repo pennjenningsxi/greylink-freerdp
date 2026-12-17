@@ -7,6 +7,7 @@ struct TerminalSessionView: View {
     @State private var selectionSnapshot: SelectionSnapshot?
     /// Observed so the Paste menu shows macro edits straight away.
     @EnvironmentObject private var connections: ConnectionStore
+    @EnvironmentObject private var globalMacros: GlobalMacroStore
 
     private struct SelectionSnapshot: Identifiable {
         let id = UUID()
@@ -51,9 +52,18 @@ struct TerminalSessionView: View {
                         Button { model.copySelection() } label: { Label("Copy Selection", systemImage: "doc.on.doc") }
                         Button { model.pasteClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
                             .disabled(model.status != .connected)
-                        ForEach(model.macros) { macro in
+                        ForEach(model.macros.filter { !$0.isGlobal }) { macro in
                             Button { model.paste(macro.text) } label: { Label(macro.menuTitle, systemImage: macro.systemImage) }
                                 .disabled(model.status != .connected)
+                        }
+                    }
+                    let globals = model.macros.filter(\.isGlobal)
+                    if !globals.isEmpty {
+                        Section("Global Macros") {
+                            ForEach(globals) { macro in
+                                Button { model.paste(macro.text) } label: { Label(macro.menuTitle, systemImage: macro.systemImage) }
+                                    .disabled(model.status != .connected)
+                            }
                         }
                     }
                     Section("Text Size") {

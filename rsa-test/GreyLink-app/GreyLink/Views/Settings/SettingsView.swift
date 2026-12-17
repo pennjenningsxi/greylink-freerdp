@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var choosingDownloadFolder = false
     @EnvironmentObject private var knownHosts: KnownHostsStore
     @EnvironmentObject private var cloud: CloudSync
+    @EnvironmentObject private var globalMacros: GlobalMacroStore
     @State private var confirmEnableSync = false
     @State private var confirmRemoveFromICloud = false
 
@@ -65,6 +66,16 @@ struct SettingsView: View {
             }
 
             Section("Terminal") {
+                NavigationLink {
+                    GlobalMacrosView()
+                } label: {
+                    HStack {
+                        Label("Global Macros", systemImage: "text.badge.plus")
+                        Spacer()
+                        Text("\(globalMacros.definedMacros.count) of \(GlobalMacroStore.slotCount)")
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                }
                 Stepper(value: $fontSize, in: 8...28, step: 1) {
                     HStack {
                         Text("Text size")
@@ -119,7 +130,7 @@ struct SettingsView: View {
             } header: {
                 Text("iCloud Sync")
             } footer: {
-                Text("Syncs saved logins, SSH keys and connections to your other devices through iCloud Keychain, which is end-to-end encrypted: Apple can't read them, and GreyLink has no server. iCloud Keychain must be on for your Apple Account (Settings › your name › iCloud › Passwords and Keychain). Turning sync off keeps everything on this device. Known hosts, settings and session logs don't sync.")
+                Text("Syncs saved logins, SSH keys, connections and global macros to your other devices through iCloud Keychain, which is end-to-end encrypted: Apple can't read them, and GreyLink has no server. iCloud Keychain must be on for your Apple Account (Settings › your name › iCloud › Passwords and Keychain). Turning sync off keeps everything on this device. Known hosts, settings and session logs don't sync.")
             }
             .confirmationDialog("Sync with iCloud?", isPresented: $confirmEnableSync, titleVisibility: .visible) {
                 Button("Turn On Sync") { cloud.setEnabled(true) }
