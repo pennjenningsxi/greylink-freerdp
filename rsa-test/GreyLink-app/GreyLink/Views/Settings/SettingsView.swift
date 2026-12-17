@@ -13,6 +13,9 @@ struct SettingsView: View {
     @State private var downloadFolderName: String? = LocalBrowserModel.savedFolderName
     @State private var choosingDownloadFolder = false
     @EnvironmentObject private var knownHosts: KnownHostsStore
+    @EnvironmentObject private var cloud: CloudSync
+    @State private var confirmEnableSync = false
+    @State private var confirmRemoveFromICloud = false
 
     var body: some View {
         Form {
@@ -91,6 +94,43 @@ struct SettingsView: View {
                 Text("Security")
             } footer: {
                 Text("GreyLink locks when it goes to the background.")
+            }
+
+            Section {
+                Toggle(isOn: Binding(get: { cloud.enabled },
+                                     set: { on in if on { confirmEnableSync = true } else { cloud.setEnabled(false) } })) {
+                    Label("Sync with iCloud", systemImage: "key.icloud")
+                }
+                if cloud.enabled {
+                    if let error = cloud.lastError {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    } else if let last = cloud.lastSync {
+                        LabeledContent("Last synced") {
+                            Text(last, format: .dateTime.hour().minute().second())
+                        }
+                    }
+                    Button { cloud.syncNow() } label: { Label("Sync Now", systemImage: "arrow.triangle.2.circlepath") }
+                }
+                Button(role: .destructive) { confirmRemoveFromICloud = true } label: {
+                    Label("Remove GreyLink Data from iCloud…", systemImage: "icloud.slash")
+                }
+            } header: {
+                Text("iCloud Sync")
+            } footer: {
+                Text("Syncs saved logins, SSH keys and connections to your other devices through iCloud Keychain, which is end-to-end encrypted: Apple can't read them, and GreyLink has no server. iCloud Keychain must be on for your Apple Account (Settings › your name › iCloud › Passwords and Keychain). Turning sync off keeps everything on this device. Known hosts, settings and session logs don't sync.")
+            }
+            .confirmationDialog("Sync with iCloud?", isPresented: $confirmEnableSync, titleVisibility: .visible) {
+                Button("Turn On Sync") { cloud.setEnabled(true) }
+            } message: {
+                Text("Your saved logins, including passwords and SSH private keys, and your connections will be stored in iCloud Keychain. They'll appear on every device signed in to your Apple Account where GreyLink has sync on. Logins and connections already on this device are merged with those from your other devices.")
+            }
+            .confirmationDialog("Remove GreyLink data from iCloud?", isPresented: $confirmRemoveFromICloud,
+                                titleVisibility: .visible) {
+                Button("Remove from iCloud", role: .destructive) { cloud.deleteFromICloud() }
+            } message: {
+                Text("Deletes GreyLink's synced logins, SSH keys and connections from iCloud Keychain and turns sync off here. This device keeps its own copies. Other devices that still have sync on will remove them too.")
             }
 
             Section {

@@ -1,11 +1,12 @@
 import Foundation
 
-/// Saved connection profiles.
+/// Saved connection profiles. With iCloud sync on, they also sync through iCloud Keychain.
 @MainActor
 final class ConnectionStore: ObservableObject {
     @Published private(set) var connections: [Connection] = []
 
     private let file = JSONFileStore<[Connection]>(filename: "connections.json")
+    private let cloud = CloudMirror<Connection>(kind: "connection")
 
     init() {
         connections = file.load() ?? []
@@ -101,5 +102,23 @@ final class ConnectionStore: ObservableObject {
 
     private func persist() {
         file.save(connections)
+        cloud.push(Dictionary(uniqueKeysWithValues: connections.map { ($0.id, $0) }))
     }
+
+    // MARK: iCloud sync
+
+    func cloudSync() -> CloudSyncResult {
+        guard let pull = cloud.pull() else { return .unavailable }
+        let local = Dictionary(uniqueKeysWithValues: connections.map { ($0.id, $0) })
+        let merged = CloudMirror<Connection>.merge(local: local, pull: pull)
+        let updated = orderedMerge(connections, merged)
+        if updated != connections {
+            connections = updated
+            file.save(connections)
+        }
+        if let error = cloud.push(merged) { return .failed(error) }
+        return .synced
+    }
+
+    func cloudReset() { cloud.reset() }
 }

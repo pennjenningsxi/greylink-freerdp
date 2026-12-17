@@ -9,6 +9,7 @@ final class SSHKeyStore: ObservableObject {
 
     @Published private(set) var keys: [SSHKeyItem] = []
     private let file = JSONFileStore<[SSHKeyItem]>(filename: "ssh_keys.json")
+    private let cloud = CloudMirror<SyncedKey>(kind: "sshkey")
 
     init() {
         keys = file.load() ?? []
@@ -58,7 +59,7 @@ final class SSHKeyStore: ObservableObject {
                               publicKeyLine: publicKeyLine, origin: origin)
         try KeychainService.set(Data(privateKeyPEM.utf8), account: Self.account(item.id))
         keys.append(item)
-        file.save(keys)
+        persist()
         return item
     }
 
@@ -80,7 +81,7 @@ final class SSHKeyStore: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let i = keys.firstIndex(where: { $0.id == id }) else { return }
         keys[i].name = trimmed
-        file.save(keys)
+        persist()
     }
 
     /// Deletes a key and clears every reference to it in profiles and logins.
@@ -89,8 +90,45 @@ final class SSHKeyStore: ObservableObject {
         credentials.detachKey(id)
         KeychainService.delete(account: Self.account(id))
         keys.removeAll { $0.id == id }
-        file.save(keys)
+        persist()
     }
+
+    private func persist() {
+        file.save(keys)
+        cloud.push(cloudRecords())
+    }
+
+    // MARK: - iCloud sync
+
+    private func cloudRecords() -> [UUID: SyncedKey] {
+        var out: [UUID: SyncedKey] = [:]
+        for k in keys {
+            guard let pem = privateKeyText(id: k.id) else { continue }
+            out[k.id] = SyncedKey(item: k, privateKey: pem)
+        }
+        return out
+    }
+
+    func cloudSync() -> CloudSyncResult {
+        guard let pull = cloud.pull() else { return .unavailable }
+        let local = cloudRecords()
+        let merged = CloudMirror<SyncedKey>.merge(local: local, pull: pull)
+        for (id, record) in merged where local[id]?.privateKey != record.privateKey {
+            try? KeychainService.set(Data(record.privateKey.utf8), account: Self.account(id))
+        }
+        for id in local.keys where merged[id] == nil {
+            KeychainService.delete(account: Self.account(id))
+        }
+        let updated = orderedMerge(keys, merged.mapValues(\.item))
+        if updated != keys {
+            keys = updated
+            file.save(keys)
+        }
+        if let error = cloud.push(merged) { return .failed(error) }
+        return .synced
+    }
+
+    func cloudReset() { cloud.reset() }
 
     func uniqueName(_ base: String) -> String {
         let names = Set(keys.map(\.name))
@@ -141,4 +179,10 @@ enum SSHKeyStoreError: LocalizedError {
         case .duplicate(let name): return "This key is already in your library as “\(name)”."
         }
     }
+}
+
+/// An SSH key as stored in iCloud Keychain: its details and private key in one encrypted item.
+struct SyncedKey: Codable {
+    var item: SSHKeyItem
+    var privateKey: String
 }

@@ -43,7 +43,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 16") {
+            Section("What's New in Build 17") {
+                Label("Optional iCloud sync for logins, SSH keys and connections, through end-to-end encrypted iCloud Keychain", systemImage: "key.icloud")
+            }
+
+            Section("Build 16") {
                 Label("Session tabs across the top: run SSH, SCP and RDP sessions side by side", systemImage: "rectangle.stack")
                 Label("+ opens a new session; long-press a tab for more; drag to reorder", systemImage: "plus.rectangle.on.rectangle")
             }

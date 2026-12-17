@@ -10,6 +10,7 @@ enum SettingsKey {
     static let terminalFontSize = "terminal.fontSize"
     static let terminalType = "terminal.type"
     static let requireUnlock = "security.requireUnlock"
+    static let cloudSync = "sync.iCloudKeychain"
 }
 
 enum AppSettings {
@@ -21,7 +22,8 @@ enum AppSettings {
             SettingsKey.logTimestamps: true,
             SettingsKey.terminalFontSize: 13.0,
             SettingsKey.terminalType: "xterm-256color",
-            SettingsKey.requireUnlock: false
+            SettingsKey.requireUnlock: false,
+            SettingsKey.cloudSync: false
         ])
     }
 
@@ -44,7 +46,7 @@ enum AppInfo {
 
     /// Build number, e.g. "3" (CURRENT_PROJECT_VERSION). Bump it for every build.
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "16"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "17"
     }
 
     /// "V (B)", e.g. "1.0 (3)".

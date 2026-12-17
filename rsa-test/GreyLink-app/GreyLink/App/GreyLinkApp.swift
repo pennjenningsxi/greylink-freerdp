@@ -20,6 +20,7 @@ struct GreyLinkApp: App {
         _credentials = StateObject(wrappedValue: credentials)
         _knownHosts = StateObject(wrappedValue: knownHosts)
         SSHKeyStore.shared.migrateLegacyKeys(credentials: credentials)
+        CloudSync.shared.attach(connections: connections, credentials: credentials, keys: SSHKeyStore.shared)
         _sessions = StateObject(wrappedValue: SessionManager(connections: connections, credentials: credentials, knownHosts: knownHosts))
     }
 
@@ -32,11 +33,16 @@ struct GreyLinkApp: App {
                 .environmentObject(sessions)
                 .environmentObject(SSHKeyStore.shared)
                 .environmentObject(lock)
+                .environmentObject(CloudSync.shared)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { lock.lockIfEnabled() }
+            if phase == .background {
+                lock.lockIfEnabled()
+                CloudSync.shared.appWentToBackground()
+            }
+            if phase == .active { CloudSync.shared.appBecameActive() }
         }
     }
 }
