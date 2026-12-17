@@ -153,7 +153,7 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
         redraw()
     }
 
-    func copy() {
+    func copyToClipboard() {
         let text = selectedText
         if !text.isEmpty { UIPasteboard.general.string = text }
         clear()
@@ -285,7 +285,7 @@ final class TerminalDragSelection: NSObject, UIGestureRecognizerDelegate, UIEdit
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard hasSelection else { return nil }
         let copy = UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
-            self?.copy()
+            self?.copyToClipboard()
         }
         let paste = UIAction(title: "Paste to Terminal", image: UIImage(systemName: "arrow.down.doc")) { [weak self] _ in
             guard let self else { return }

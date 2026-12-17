@@ -38,7 +38,7 @@ final class TerminalSessionModel: SSHSessionModel {
     /// ⌘C: copies the drag selection, or SwiftTerm's own (double-tap) selection if that's active.
     func copySelection() {
         if let drag = dragSelection, drag.hasSelection {
-            drag.copy()
+            drag.copyToClipboard()
         } else if terminalView.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil) {
             terminalView.copy(nil)
         }
