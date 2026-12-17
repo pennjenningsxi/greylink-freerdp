@@ -43,7 +43,12 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 18") {
+            Section("What's New in Build 19") {
+                Label("Select Text in SSH sessions: native iOS selection, Copy, and Paste to Terminal", systemImage: "character.cursor.ibeam")
+                Label("Paste from the clipboard in the Session menu", systemImage: "doc.on.clipboard")
+            }
+
+            Section("Build 18") {
                 Label("Logins: unused logins are tagged, and can be deleted all at once", systemImage: "person.badge.minus")
             }
 

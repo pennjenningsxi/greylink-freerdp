@@ -4,6 +4,18 @@ import SwiftTerm
 struct TerminalSessionView: View {
     @ObservedObject var model: TerminalSessionModel
     var onClose: () -> Void
+    @State private var selectionSnapshot: SelectionSnapshot?
+
+    private struct SelectionSnapshot: Identifiable {
+        let id = UUID()
+        let text: String
+        let topLine: Int
+    }
+
+    private func openSelection() {
+        let snap = model.textSnapshot()
+        selectionSnapshot = SelectionSnapshot(text: snap.text, topLine: snap.topLine)
+    }
 
     var body: some View {
         ZStack {
@@ -21,7 +33,16 @@ struct TerminalSessionView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if model.isLogging { RecordingBadge() }
                 StatusPill(status: model.status)
+                Button(action: openSelection) {
+                    Label("Select Text", systemImage: "character.cursor.ibeam")
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
                 Menu {
+                    Section("Text") {
+                        Button(action: openSelection) { Label("Select Text…", systemImage: "character.cursor.ibeam") }
+                        Button { model.pasteClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
+                            .disabled(model.status != .connected)
+                    }
                     Section("Text Size") {
                         Button { model.adjustFont(by: 1) } label: { Label("Larger", systemImage: "textformat.size.larger") }
                         Button { model.adjustFont(by: -1) } label: { Label("Smaller", systemImage: "textformat.size.smaller") }
@@ -76,6 +97,11 @@ struct TerminalSessionView: View {
             }
         }
         .overlay(alignment: .top) { SecurityWarningBanner(model: model) }
+        .sheet(item: $selectionSnapshot) { snap in
+            TerminalTextSelectionView(text: snap.text, topLine: snap.topLine, fontSize: model.fontSize) { text in
+                model.paste(text)
+            }
+        }
         .hostKeyPrompt(for: model)
     }
 

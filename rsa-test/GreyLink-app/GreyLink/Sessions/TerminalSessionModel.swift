@@ -110,6 +110,39 @@ final class TerminalSessionModel: SSHSessionModel {
     }
 
     /// Sends text as if typed (used by the shortcut bar).
+    // MARK: - Text for selection and paste
+
+    /// The terminal's text (scrollback and screen) as plain text, plus the index of the line
+    /// currently at the top of the terminal view. SwiftTerm's `getText` rejoins lines that only
+    /// wrapped because they reached the edge, so a long command copies as one line.
+    func textSnapshot() -> (text: String, topLine: Int) {
+        let terminal = terminalView.getTerminal()
+        // Number of rows in the buffer (scrollback + screen).
+        let rowCount = String(decoding: terminal.getBufferAsData(), as: UTF8.self)
+            .split(separator: "\n", omittingEmptySubsequences: false).count - 1
+        guard rowCount > 0 else { return ("", 0) }
+        let end = Position(col: terminal.cols, row: rowCount - 1)
+        var text = terminal.getText(start: Position(col: 0, row: 0), end: end)
+        while text.hasSuffix("\n") || text.hasSuffix(" ") { text.removeLast() }
+
+        let top = min(terminal.buffer.yDisp, rowCount - 1)
+        let before = top > 0 ? terminal.getText(start: Position(col: 0, row: 0), end: Position(col: 0, row: top)) : ""
+        let topLine = before.reduce(0) { $1 == "\n" ? $0 + 1 : $0 }
+        let lineCount = text.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
+        return (text, max(0, min(topLine, lineCount - 1)))
+    }
+
+    /// Types text into the session, as if pasted.
+    func paste(_ text: String) {
+        guard !text.isEmpty else { return }
+        terminalView.send(txt: text)
+    }
+
+    /// Pastes the clipboard into the session.
+    func pasteClipboard() {
+        if let text = UIPasteboard.general.string { paste(text) }
+    }
+
     func send(_ bytes: [UInt8]) {
         userTyped(bytes)
     }
