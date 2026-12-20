@@ -119,6 +119,8 @@ struct Connection: Identifiable, Codable, Hashable {
     var rdp: RDPOptions = RDPOptions()
     /// Up to three snippets of text that can be pasted into this connection's SSH sessions.
     var macros: [String] = Connection.emptyMacros
+    /// Terminal colors for SSH sessions.
+    var terminalTheme: TerminalTheme = .standard
     var createdAt: Date = Date()
     var lastConnectedAt: Date?
 
@@ -148,7 +150,7 @@ struct Connection: Identifiable, Codable, Hashable {
     // Tolerant decoding so profiles survive future app updates that add fields.
     enum CodingKeys: String, CodingKey {
         case id, name, kind, host, port, credentialID, sshKeyID, notes, isFavorite,
-             scpRemoteDirectory, rdp, macros, createdAt, lastConnectedAt
+             scpRemoteDirectory, rdp, macros, terminalTheme, createdAt, lastConnectedAt
     }
 
     static let macroCount = 3
@@ -176,6 +178,7 @@ struct Connection: Identifiable, Codable, Hashable {
         rdp = try c.decodeIfPresent(RDPOptions.self, forKey: .rdp) ?? RDPOptions()
         let saved = try c.decodeIfPresent([String].self, forKey: .macros) ?? []
         macros = Array((saved + Self.emptyMacros).prefix(Self.macroCount))
+        terminalTheme = (try? c.decodeIfPresent(TerminalTheme.self, forKey: .terminalTheme)) ?? .standard
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         lastConnectedAt = try c.decodeIfPresent(Date.self, forKey: .lastConnectedAt)
     }

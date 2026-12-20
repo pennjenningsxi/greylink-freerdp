@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Combine
 import SwiftTerm
 
 /// An interactive SSH shell rendered by SwiftTerm.
@@ -9,6 +10,9 @@ final class TerminalSessionModel: SSHSessionModel {
     let terminalView: TerminalView
     @Published var title: String = ""
     @Published var fontSize: Double = AppSettings.terminalFontSize
+    /// The connection's color scheme, kept in step with edits to the connection.
+    @Published private(set) var palette: TerminalPalette = TerminalTheme.standard.palette
+    private var themeWatch: AnyCancellable?
 
     private var shell: SSHShellChannel?
     private var cols = 80
@@ -25,6 +29,13 @@ final class TerminalSessionModel: SSHSessionModel {
         terminalView.isOpaque = false
         terminalView.backgroundColor = .black
         super.init(connection: connection, credentials: credentials, knownHosts: knownHosts, connections: connections)
+        applyTheme(connection.terminalTheme)
+        // Saving new colors in Edit Connection recolors open sessions straight away.
+        themeWatch = connections.$connections
+            .compactMap { [id = connection.id] list in list.first { $0.id == id }?.terminalTheme }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] theme in self?.applyTheme(theme) }
         terminalView.terminalDelegate = delegateProxy
         // The container sizes the terminal to the visible area itself; no automatic scroll insets.
         terminalView.contentInsetAdjustmentBehavior = .never
@@ -101,6 +112,23 @@ final class TerminalSessionModel: SSHSessionModel {
     }
 
     /// Re-picks the font for the current screen and redraws everything.
+    /// Background, text, cursor and the 16 terminal colors.
+    func applyTheme(_ theme: TerminalTheme) {
+        let p = theme.palette
+        palette = p
+        terminalView.nativeBackgroundColor = p.backgroundColor
+        terminalView.nativeForegroundColor = p.foregroundColor
+        terminalView.caretColor = p.cursorColor
+        terminalView.backgroundColor = p.backgroundColor
+        terminalView.installColors(p.ansiColors.map { c in
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            c.getRed(&r, green: &g, blue: &b, alpha: &a)
+            return SwiftTerm.Color(red: UInt16(r * 65535), green: UInt16(g * 65535), blue: UInt16(b * 65535))
+        })
+        terminalView.keyboardAppearance = p.isLight ? .light : .dark
+        refreshDisplay()
+    }
+
     func refreshDisplay() {
         applyFont()
         func redraw(_ v: UIView) { v.setNeedsDisplay(); v.subviews.forEach(redraw) }

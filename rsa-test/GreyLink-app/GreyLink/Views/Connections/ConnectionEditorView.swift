@@ -125,6 +125,10 @@ struct ConnectionEditorView: View {
                 }
 
                 if draft.kind == .ssh {
+                    TerminalThemeSection(theme: $draft.terminalTheme)
+                }
+
+                if draft.kind == .ssh {
                     Section {
                         ForEach(0..<Connection.macroCount, id: \.self) { i in
                             TextField("Macro \(i + 1)", text: macroBinding(i), axis: .vertical)

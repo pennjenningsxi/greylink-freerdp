@@ -43,7 +43,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 23") {
+            Section("What's New in Build 24") {
+                Label("Terminal colors per SSH connection: themes or custom, with a live preview", systemImage: "paintpalette")
+            }
+
+            Section("Build 23") {
                 Label("Five named global macros (Settings › Global Macros), listed below each host's macros", systemImage: "text.badge.plus")
             }
 

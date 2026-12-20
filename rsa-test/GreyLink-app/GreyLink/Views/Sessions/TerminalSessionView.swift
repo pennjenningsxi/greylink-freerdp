@@ -22,7 +22,7 @@ struct TerminalSessionView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea(edges: .bottom)
+            Color(model.palette.backgroundColor).ignoresSafeArea(edges: .bottom)
             TerminalHost(model: model)
             if !(model.status == .connected || isEnded) {
                 Color.black.opacity(0.75).allowsHitTesting(false)
@@ -147,6 +147,7 @@ private struct TerminalHost: UIViewRepresentable {
     }
 
     func updateUIView(_ container: TerminalContainerView, context: Context) {
+        container.backgroundColor = model.palette.backgroundColor
         if model.terminalView.superview !== container {
             container.onScaleChange = { [weak model] scale in model?.setDisplayScale(scale) }
             container.attach(model.terminalView)

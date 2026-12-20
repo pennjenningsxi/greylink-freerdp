@@ -46,7 +46,7 @@ enum AppInfo {
 
     /// Build number, e.g. "3" (CURRENT_PROJECT_VERSION). Bump it for every build.
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "23"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "24"
     }
 
     /// "V (B)", e.g. "1.0 (3)".
