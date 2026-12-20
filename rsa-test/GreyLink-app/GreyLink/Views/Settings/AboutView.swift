@@ -43,8 +43,13 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 25") {
-                Label("New terminal theme: Turbo Pascal (1980s), yellow on CGA blue", systemImage: "paintpalette")
+            Section("What's New in Build 26") {
+                Label("SSH: the Esc / Ctrl / arrows row stays at the bottom when the keyboard is hidden", systemImage: "keyboard.badge.ellipsis")
+                Label("Turbo theme (renamed) with a darker navy background", systemImage: "paintpalette")
+            }
+
+            Section("Build 25") {
+                Label("New terminal theme: Turbo Pascal (1980s), yellow on blue", systemImage: "paintpalette")
             }
 
             Section("Build 24") {

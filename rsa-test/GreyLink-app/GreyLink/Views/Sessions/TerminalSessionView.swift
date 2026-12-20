@@ -143,11 +143,21 @@ private struct TerminalHost: UIViewRepresentable {
         let container = TerminalContainerView()
         container.onScaleChange = { [weak model] scale in model?.setDisplayScale(scale) }
         container.attach(model.terminalView)
+        container.keyRow.send = { [weak model] bytes in model?.send(bytes) }
+        container.keyRow.applicationCursor = { [weak model] in
+            model?.terminalView.getTerminal().applicationCursor ?? false
+        }
+        container.keyRow.showKeyboard = { [weak model] withControl in
+            guard let view = model?.terminalView else { return }
+            if withControl { (view.inputAccessoryView as? TerminalAccessory)?.controlModifier = true }
+            _ = view.becomeFirstResponder()
+        }
         return container
     }
 
     func updateUIView(_ container: TerminalContainerView, context: Context) {
         container.backgroundColor = model.palette.backgroundColor
+        container.keyRowEnabled = model.status == .connected
         if model.terminalView.superview !== container {
             container.onScaleChange = { [weak model] scale in model?.setDisplayScale(scale) }
             container.attach(model.terminalView)
@@ -173,6 +183,18 @@ final class TerminalContainerView: UIView {
     /// and the prompt never sit underneath.
     private var keyboardOverlap: CGFloat = 0
     private var keyboardFrame: CGRect?
+    /// Esc / Ctrl / Tab / arrows, shown at the bottom while no keyboard is on screen.
+    let keyRow = TerminalKeyRow()
+    /// Whether the key row may show (only while connected).
+    var keyRowEnabled = false {
+        didSet { if keyRowEnabled != oldValue { setNeedsLayout() } }
+    }
+
+    /// True while the iOS keyboard, or SwiftTerm's own key row on its own (hardware keyboard), is on screen.
+    private var keyboardOnScreen: Bool {
+        guard let kb = keyboardFrame, let screen = window?.windowScene?.screen else { return false }
+        return kb.height > 1 && kb.minY < screen.bounds.height - 1
+    }
     /// Tells the session the screen scale so it can pick a pixel-aligned font size.
     var onScaleChange: (@MainActor (CGFloat) -> Void)?
 
@@ -184,6 +206,8 @@ final class TerminalContainerView: UIView {
         super.init(frame: frame)
         backgroundColor = .black
         clipsToBounds = true
+        keyRow.isHidden = true
+        addSubview(keyRow)
         NotificationCenter.default.addObserver(self, selector: #selector(refresh),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
         registerForTraitChanges([UITraitDisplayScale.self]) { (view: TerminalContainerView, _: UITraitCollection) in
@@ -220,6 +244,8 @@ final class TerminalContainerView: UIView {
             keyboardOverlap = overlap
             setNeedsLayout()
         }
+        // The key row appears or hides as the keyboard does.
+        if keyRow.isHidden == (keyRowEnabled && !keyboardOnScreen) { setNeedsLayout() }
     }
 
     override func safeAreaInsetsDidChange() {
@@ -251,7 +277,15 @@ final class TerminalContainerView: UIView {
         let width = ((bounds.width - dx) * s).rounded(.down) / s
         // Keep the bottom rows clear of the keyboard and anything else covering the bottom edge.
         updateKeyboardOverlap()
-        let covered = max(keyboardOverlap, safeAreaInsets.bottom)
+        var covered = max(keyboardOverlap, safeAreaInsets.bottom)
+        let showRow = keyRowEnabled && !keyboardOnScreen
+        keyRow.isHidden = !showRow
+        if showRow {
+            let rowHeight = TerminalKeyRow.height
+            keyRow.frame = CGRect(x: 0, y: bounds.height - covered - rowHeight, width: bounds.width, height: rowHeight)
+            bringSubviewToFront(keyRow)
+            covered += rowHeight
+        }
         let height = ((bounds.height - dy - covered) * s).rounded(.down) / s
         let frame = CGRect(x: dx, y: dy, width: max(width, 0), height: max(height, 0))
         if terminal.frame != frame { terminal.frame = frame }
