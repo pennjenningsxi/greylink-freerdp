@@ -3,7 +3,7 @@ import UIKit
 /// A connection's terminal colors: a ready-made theme, or custom background / text / cursor.
 struct TerminalTheme: Codable, Hashable {
     enum Preset: String, Codable, CaseIterable, Identifiable {
-        case greyLink, green, amber, solarizedDark, solarizedLight, light, production, testing, custom
+        case greyLink, green, amber, turboPascal, solarizedDark, solarizedLight, light, production, testing, custom
         var id: String { rawValue }
 
         var displayName: String {
@@ -11,6 +11,7 @@ struct TerminalTheme: Codable, Hashable {
             case .greyLink: return "GreyLink (white on black)"
             case .green: return "Green Screen"
             case .amber: return "Amber"
+            case .turboPascal: return "Turbo Pascal (1980s)"
             case .solarizedDark: return "Solarized Dark"
             case .solarizedLight: return "Solarized Light"
             case .light: return "Light"
@@ -55,6 +56,9 @@ struct TerminalTheme: Codable, Hashable {
             return TerminalPalette(background: "#000000", foreground: "#33FF66", cursor: "#33FF66", ansi: TerminalPalette.darkANSI)
         case .amber:
             return TerminalPalette(background: "#0F0A00", foreground: "#FFB000", cursor: "#FFB000", ansi: TerminalPalette.darkANSI)
+        case .turboPascal:
+            // Yellow on CGA blue, like the Turbo Pascal editor.
+            return TerminalPalette(background: "#0000AA", foreground: "#FFFF55", cursor: "#FFFF55", ansi: TerminalPalette.turboPascalANSI)
         case .solarizedDark:
             return TerminalPalette(background: "#002B36", foreground: "#93A1A1", cursor: "#93A1A1", ansi: TerminalPalette.solarizedANSI)
         case .solarizedLight:
@@ -93,6 +97,11 @@ struct TerminalPalette: Hashable {
     /// Darker colors that stay readable on a light background.
     static let lightANSI = ["#000000", "#C91B00", "#0B7A0B", "#7A6200", "#0225C7", "#B000B0", "#00868B", "#BFBFBF",
                             "#686868", "#E0321B", "#118C11", "#8A6D00", "#2E4FCF", "#CC33CC", "#0FA4A8", "#FFFFFF"]
+    /// The IBM CGA palette, adjusted so colored output stays readable on CGA blue: dim red,
+    /// brown, magenta and dark grey use CGA's bright versions, and blue becomes light blue
+    /// (CGA blue is the background itself).
+    static let turboPascalANSI = ["#000000", "#FF5555", "#00AA00", "#FFAA55", "#8888FF", "#FF55FF", "#00AAAA", "#AAAAAA",
+                                  "#AAAAAA", "#FF5555", "#55FF55", "#FFFF55", "#AAAAFF", "#FF55FF", "#55FFFF", "#FFFFFF"]
     static let solarizedANSI = ["#073642", "#DC322F", "#859900", "#B58900", "#268BD2", "#D33682", "#2AA198", "#EEE8D5",
                                 "#002B36", "#CB4B16", "#586E75", "#657B83", "#839496", "#6C71C4", "#93A1A1", "#FDF6E3"]
 }

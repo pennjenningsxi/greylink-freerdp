@@ -43,7 +43,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 24") {
+            Section("What's New in Build 25") {
+                Label("New terminal theme: Turbo Pascal (1980s), yellow on CGA blue", systemImage: "paintpalette")
+            }
+
+            Section("Build 24") {
                 Label("Terminal colors per SSH connection: themes or custom, with a live preview", systemImage: "paintpalette")
             }
 
