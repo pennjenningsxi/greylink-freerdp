@@ -2,7 +2,7 @@
 
 **One App. Every connection.**
 
-Current build: **1.0 (26)**. See [CHANGELOG.md](CHANGELOG.md) for the build history and how to bump the build number.
+Current build: **1.0 (27)**. See [CHANGELOG.md](CHANGELOG.md) for the build history and how to bump the build number.
 
 GreyLink is a universal SwiftUI app for iPhone, the foldable **iPhone Duo** and iPad. It opens SSH terminal sessions, transfers files with SCP and runs RDP (Remote Desktop) sessions itself, from saved connection profiles.
 

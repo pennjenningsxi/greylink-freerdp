@@ -3,7 +3,7 @@ import UIKit
 /// A connection's terminal colors: a ready-made theme, or custom background / text / cursor.
 struct TerminalTheme: Codable, Hashable {
     enum Preset: String, Codable, CaseIterable, Identifiable {
-        case greyLink, green, amber, turboPascal, solarizedDark, solarizedLight, light, production, testing, custom
+        case greyLink, green, amber, turboPascal, turboDark, solarizedDark, solarizedLight, light, production, testing, custom
         var id: String { rawValue }
 
         var displayName: String {
@@ -12,6 +12,7 @@ struct TerminalTheme: Codable, Hashable {
             case .green: return "Green Screen"
             case .amber: return "Amber"
             case .turboPascal: return "Turbo"
+            case .turboDark: return "Turbo Dark"
             case .solarizedDark: return "Solarized Dark"
             case .solarizedLight: return "Solarized Light"
             case .light: return "Light"
@@ -59,6 +60,9 @@ struct TerminalTheme: Codable, Hashable {
         case .turboPascal:
             // Yellow on deep navy, after the 1980s Turbo Pascal editor.
             return TerminalPalette(background: "#000080", foreground: "#FFFF55", cursor: "#FFFF55", ansi: TerminalPalette.turboPascalANSI)
+        case .turboDark:
+            // Turbo's yellow and colors on dark grey.
+            return TerminalPalette(background: "#262626", foreground: "#FFFF55", cursor: "#FFFF55", ansi: TerminalPalette.turboPascalANSI)
         case .solarizedDark:
             return TerminalPalette(background: "#002B36", foreground: "#93A1A1", cursor: "#93A1A1", ansi: TerminalPalette.solarizedANSI)
         case .solarizedLight:
