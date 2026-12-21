@@ -43,7 +43,12 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 27") {
+            Section("What's New in Build 28") {
+                Label("SSH keepalives (every 30 s by default, per connection) so idle sessions aren't dropped", systemImage: "waveform.path.ecg")
+                Label("Dead connections are detected and show Reconnect instead of hanging", systemImage: "bolt.horizontal.circle")
+            }
+
+            Section("Build 27") {
                 Label("New terminal theme: Turbo Dark, yellow on dark grey", systemImage: "paintpalette")
             }
 

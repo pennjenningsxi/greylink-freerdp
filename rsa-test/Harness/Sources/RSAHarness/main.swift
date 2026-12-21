@@ -202,6 +202,17 @@ func connect(port: Int, user: String, key: NIOSSHPrivateKey, command: String) th
     }
     _ = try child.futureResult.wait()
     let output = try outputPromise.futureResult.wait()
+    // GreyLink keepalive: the server must answer keepalive@openssh.com.
+    let keepAlive = channel.eventLoop.makePromise(of: Void.self)
+    channel.eventLoop.execute {
+        do {
+            try channel.pipeline.syncOperations.handler(type: NIOSSHHandler.self).sendKeepAlive(promise: keepAlive)
+        } catch { keepAlive.fail(error) }
+    }
+    let timeout = channel.eventLoop.scheduleTask(in: .seconds(10)) { keepAlive.fail(Failure("keepalive not answered within 10 s")) }
+    try keepAlive.futureResult.wait()
+    timeout.cancel()
+    print("keepalive: answered")
     try? channel.close().wait()
     return Result_(output: output.trimmingCharacters(in: .whitespacesAndNewlines),
                    hostAlgorithm: hostKeys.algorithm ?? "?",

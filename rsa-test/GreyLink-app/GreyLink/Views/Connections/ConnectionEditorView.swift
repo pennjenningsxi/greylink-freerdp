@@ -88,6 +88,22 @@ struct ConnectionEditorView: View {
                     }
                 }
 
+                if draft.kind != .rdp {
+                    Section {
+                        Picker("Keepalive", selection: $draft.keepAliveSeconds) {
+                            Text("Off").tag(0)
+                            Text("Every 15 seconds").tag(15)
+                            Text("Every 30 seconds").tag(30)
+                            Text("Every 60 seconds").tag(60)
+                            Text("Every 2 minutes").tag(120)
+                        }
+                    } footer: {
+                        Text(draft.keepAliveSeconds == 0
+                             ? "No keepalives: an idle session may be dropped by routers, firewalls or the server."
+                             : "Keeps idle sessions from being dropped by routers and firewalls. If the server misses 3 in a row (\(draft.keepAliveSeconds * 3) seconds), the session shows as disconnected so you can reconnect. iOS pauses GreyLink in the background, so keepalives only run while it's open.")
+                    }
+                }
+
                 if draft.kind == .scp {
                     Section("SCP") {
                         TextField("Remote folder", text: $draft.scpRemoteDirectory)

@@ -189,7 +189,7 @@ class SSHSessionModel: ObservableObject, Identifiable {
         logger?.logEvent("Connecting to \(connection.host):\(connection.port) as \(auth.username)")
 
         do {
-            try await client.connect(auth: auth) { [weak self] key, algorithm in
+            try await client.connect(auth: auth, keepAliveSeconds: connection.keepAliveSeconds) { [weak self] key, algorithm in
                 await self?.verifyHostKey(key, algorithm: algorithm) ?? false
             }
             logger?.logEvent("Authenticated")
@@ -203,6 +203,13 @@ class SSHSessionModel: ObservableObject, Identifiable {
             connections.markConnected(id: connection.id)
             try await didAuthenticate(client)
             status = .connected
+            let interval = connection.keepAliveSeconds
+            if interval > 0 {
+                logger?.logEvent("Keepalive every \(interval) s")
+                client.startKeepAlive(every: interval) { [weak self] in
+                    Task { @MainActor in self?.keepAliveTimedOut(after: interval * 3) }
+                }
+            }
         } catch {
             client.close()
             ssh = nil
@@ -223,6 +230,17 @@ class SSHSessionModel: ObservableObject, Identifiable {
         ssh = nil
         if status.isLive { status = .disconnected(nil) }
         finishLogging("Disconnected by user")
+    }
+
+    /// The server stopped answering keepalives: the connection is gone (network dropped,
+    /// server down, or the Wi-Fi changed). Show it as disconnected so Reconnect appears.
+    func keepAliveTimedOut(after seconds: Int) {
+        guard status == .connected else { return }
+        let reason = "No response from the server for \(seconds) seconds. The connection was lost."
+        status = .disconnected(reason)
+        ssh?.close()
+        ssh = nil
+        finishLogging(reason)
     }
 
     /// Called when the remote side closes the session.

@@ -16,6 +16,7 @@ Every edited spot in an upstream file is marked with a `GreyLink` comment (`grep
 | Keys | `NIOSSHPrivateKey(rsaModulus:…)`, `init(rsaPEMRepresentation:)` (PKCS#1 or PKCS#8), `init(generatingRSAKeyWithBits:)`, `rsaComponents`, `rsaKeySizeInBits`. `NIOSSHPublicKey.isRSA` / `rsaKeySizeInBits`. RSA keys of 1024 bits and up are parsed; GreyLink itself refuses to *use* client keys under 2048 bits and warns about short server keys. |
 | Server role | RSA host keys can be served (`rsa-sha2-512`, `rsa-sha2-256`). Not used by GreyLink. |
 | Certificates | RSA certificates (`ssh-rsa-cert-v01@openssh.com`) are recognised by name only; GreyLink does not use certificates. |
+| Keepalive | `NIOSSHHandler.sendKeepAlive(promise:)` sends OpenSSH's `keepalive@openssh.com` global request (want-reply); any reply, including a refusal, succeeds the promise. New file `GreyLinkKeepAlive.swift`. |
 | Errors | Key-exchange and cipher negotiation failures now say what the server offered, e.g. `no common cipher; peer offered aes128-ctr,…`. `NIOSSHError.diagnosticDetails` exposes that text. |
 
 Cryptography comes from `_CryptoExtras` in swift-crypto (`_RSA.Signing`), which uses BoringSSL on Linux and

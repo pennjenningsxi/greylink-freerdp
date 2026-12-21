@@ -2,6 +2,7 @@ import Foundation
 import NIOCore
 import NIOSSH
 import NIOTransportServices
+import Network
 
 enum SSHAuthentication {
     case password(username: String, password: String)
@@ -98,6 +99,7 @@ final class SSHConnection: @unchecked Sendable {
     let host: String
     let port: Int
     private var channel: Channel?
+    private var keepAliveTask: RepeatedTask?
     /// Filled in once `connect` succeeds.
     private(set) var security = SSHSecurityReport()
 
@@ -109,13 +111,15 @@ final class SSHConnection: @unchecked Sendable {
     var isActive: Bool { channel?.isActive ?? false }
 
     /// Opens the TCP connection, verifies the host key and authenticates.
-    func connect(auth: SSHAuthentication, verifyHostKey: @escaping HostKeyVerifier) async throws {
+    func connect(auth: SSHAuthentication, keepAliveSeconds: Int = 30,
+                 verifyHostKey: @escaping HostKeyVerifier) async throws {
         let authDone = Self.group.next().makePromise(of: Void.self)
         let userAuth = OneShotUserAuthDelegate(auth: auth)
         let serverAuth = HostKeyDelegate(verify: verifyHostKey)
 
         let bootstrap = NIOTSConnectionBootstrap(group: Self.group)
             .connectTimeout(.seconds(15))
+            .tcpOptions(Self.tcpOptions(keepAlive: keepAliveSeconds > 0))
             .channelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture {
                     let ssh = NIOSSHHandler(
@@ -182,8 +186,53 @@ final class SSHConnection: @unchecked Sendable {
     }
 
     func close() {
+        keepAliveTask?.cancel()
+        keepAliveTask = nil
         channel?.close(promise: nil)
         channel = nil
+    }
+
+    // MARK: - Keepalive
+
+    /// TCP keepalive as a backup: after 60 s of silence the network stack probes every 15 s
+    /// and drops the connection after 4 unanswered probes.
+    private static func tcpOptions(keepAlive: Bool) -> NWProtocolTCP.Options {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true                 // interactive typing: send keystrokes immediately
+        if keepAlive {
+            tcp.enableKeepalive = true
+            tcp.keepaliveIdle = 60
+            tcp.keepaliveInterval = 15
+            tcp.keepaliveCount = 4
+        }
+        return tcp
+    }
+
+    /// SSH keepalive, like OpenSSH's ServerAliveInterval / ServerAliveCountMax: every `seconds`,
+    /// ask the server "are you there?" inside the encrypted connection. Keeps routers and
+    /// firewalls from dropping an idle session, and notices a dead connection: after `maxMissed`
+    /// unanswered keepalives in a row, `onTimeout` is called.
+    func startKeepAlive(every seconds: Int, maxMissed: Int = 3, onTimeout: @escaping @Sendable () -> Void) {
+        keepAliveTask?.cancel()
+        guard seconds > 0, let channel else { return }
+        let state = KeepAliveState()
+        let interval = TimeAmount.seconds(Int64(seconds))
+        keepAliveTask = channel.eventLoop.scheduleRepeatedTask(initialDelay: interval, delay: interval) { task in
+            guard channel.isActive,
+                  let ssh = try? channel.pipeline.syncOperations.handler(type: NIOSSHHandler.self) else {
+                task.cancel()
+                return
+            }
+            if state.unanswered >= maxMissed {
+                task.cancel()
+                onTimeout()
+                return
+            }
+            state.unanswered += 1
+            let reply = channel.eventLoop.makePromise(of: Void.self)
+            reply.futureResult.whenSuccess { state.unanswered = 0 }
+            ssh.sendKeepAlive(promise: reply)
+        }
     }
 
     // MARK: - Channels
@@ -459,4 +508,9 @@ final class SessionChannelHandler: ChannelDuplexHandler, @unchecked Sendable {
         onClose(exitStatus)
         context.fireChannelInactive()
     }
+}
+
+/// Keepalive bookkeeping, only touched on the channel's event loop.
+private final class KeepAliveState: @unchecked Sendable {
+    var unanswered = 0
 }
