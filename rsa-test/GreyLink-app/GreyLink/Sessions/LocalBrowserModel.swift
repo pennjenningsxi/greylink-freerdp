@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 /// A file or folder on this device, shown in the SCP screen's local pane.

@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import UIKit
 
 /// A connection's terminal colors: a ready-made theme, or custom background / text / cursor.

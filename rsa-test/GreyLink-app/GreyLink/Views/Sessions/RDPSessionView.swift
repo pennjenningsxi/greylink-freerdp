@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import SwiftUI
 
 /// RDP session screen: GreyLink's built-in client, or the Windows App hand-off.

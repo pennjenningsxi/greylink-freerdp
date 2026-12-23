@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import UIKit
 import SwiftTerm
 

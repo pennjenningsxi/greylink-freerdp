@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 /// Installs a library key's public key on a server (like `ssh-copy-id`):

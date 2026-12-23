@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import SwiftUI
 
 /// Settings › Global Macros: five named macros offered in every SSH session's paste menus,

@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 /// UserDefaults keys. Views bind with `@AppStorage(SettingsKey.x)`;
@@ -36,6 +38,13 @@ enum AppSettings {
 }
 
 enum AppInfo {
+    /// "© 2026 GreyXI LLC. All rights reserved." (shows a year range from 2027 on).
+    static var copyright: String {
+        let year = Calendar.current.component(.year, from: Date())
+        let years = year > 2026 ? "2026–\(year)" : "2026"
+        return "© \(years) GreyXI LLC. All rights reserved."
+    }
+
     static let name = "GreyLink"
     static let motto = "One App. Every connection."
 
@@ -46,7 +55,7 @@ enum AppInfo {
 
     /// Build number, e.g. "3" (CURRENT_PROJECT_VERSION). Bump it for every build.
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "28"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "29"
     }
 
     /// "V (B)", e.g. "1.0 (3)".

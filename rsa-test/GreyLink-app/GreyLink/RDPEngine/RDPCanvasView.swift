@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import UIKit
 
 /// Shows the remote desktop and turns touch, trackpad / mouse and keyboard input

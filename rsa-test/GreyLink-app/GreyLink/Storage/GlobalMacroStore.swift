@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 /// A named macro available in every SSH session.

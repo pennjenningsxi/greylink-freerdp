@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import SwiftUI
 
 /// Create or edit a saved login: a username plus a password or a key from the SSH key library.

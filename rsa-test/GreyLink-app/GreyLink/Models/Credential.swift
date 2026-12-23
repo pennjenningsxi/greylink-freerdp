@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 enum CredentialAuthMethod: String, Codable, CaseIterable, Identifiable {

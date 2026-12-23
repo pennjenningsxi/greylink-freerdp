@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 /// Saved logins. Metadata is kept in a JSON file; secrets go to the device-only Keychain.

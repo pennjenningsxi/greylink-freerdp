@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import SwiftUI
 
 /// About GreyLink: logo, motto, and version in "V (B)" form, e.g. "1.0 (3)".
@@ -43,7 +45,11 @@ struct AboutView: View {
                 LabeledContent("Device", value: UIDevice.current.model)
             }
 
-            Section("What's New in Build 28") {
+            Section("What's New in Build 29") {
+                Label("Copyright © 2026 GreyXI LLC", systemImage: "c.circle")
+            }
+
+            Section("Build 28") {
                 Label("SSH keepalives (every 30 s by default, per connection) so idle sessions aren't dropped", systemImage: "waveform.path.ecg")
                 Label("Dead connections are detected and show Reconnect instead of hanging", systemImage: "bolt.horizontal.circle")
             }
@@ -167,7 +173,7 @@ struct AboutView: View {
             Section {
                 NavigationLink("Acknowledgements") { AcknowledgementsView() }
             } footer: {
-                Text("© \(Calendar.current.component(.year, from: Date())) GreyLink")
+                Text(AppInfo.copyright)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
             }

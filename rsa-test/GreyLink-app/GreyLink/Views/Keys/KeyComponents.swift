@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import SwiftUI
 
 /// Shows a public key with Copy and Share actions.

@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import SwiftUI
 
 /// Edit Connection › Colors: pick a theme or custom colors, with a live sample terminal

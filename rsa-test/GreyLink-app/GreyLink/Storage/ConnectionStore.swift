@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 import Foundation
 
 /// Saved connection profiles. With iCloud sync on, they also sync through iCloud Keychain.

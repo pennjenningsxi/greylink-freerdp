@@ -1,3 +1,5 @@
+// Copyright © 2026 GreyXI LLC. All rights reserved.
+
 //
 //  GLRDPBridge.h
 //  GreyLink
