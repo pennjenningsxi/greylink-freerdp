@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # Apple-silicon runners were unavailable (capacity); the build cross-compiles either way
     timeout-minutes: 150
     env:
       FREERDP_VERSION: ${{ inputs.freerdp_version || '3.30.0' }}
