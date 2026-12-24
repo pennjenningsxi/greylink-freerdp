@@ -93,7 +93,7 @@ build_freerdp() {   # $1 = slice name, $2 = toolchain PLATFORM
     -DWITH_CLIENT=OFF -DWITH_CLIENT_COMMON=ON -DWITH_SERVER=OFF -DWITH_SAMPLE=OFF -DWITH_SHADOW=OFF \
     -DWITH_PROXY=OFF -DWITH_PLATFORM_SERVER=OFF -DWITH_MANPAGES=OFF -DWITH_WINPR_TOOLS=OFF -DWITH_TOOLS=OFF \
     -DWITH_CHANNELS=ON -DWITH_CLIENT_CHANNELS=ON -DWITH_SERVER_CHANNELS=OFF -DBUILTIN_CHANNELS=ON \
-    -DCHANNEL_RDPSND=ON -DCHANNEL_URBDRC=OFF -DCHANNEL_TSMF=OFF -DCHANNEL_AUDIN=OFF \
+    -DCHANNEL_RDPSND=ON -DCHANNEL_URBDRC=OFF -DCHANNEL_TSMF=OFF -DCHANNEL_AUDIN=ON -DWITH_IOSAUDIO=ON \
     -DCHANNEL_SERIAL=OFF -DCHANNEL_PARALLEL=OFF -DCHANNEL_SMARTCARD=OFF -DCHANNEL_PRINTER=OFF \
     -DCHANNEL_DRIVE=OFF -DCHANNEL_VIDEO=OFF -DCHANNEL_GEOMETRY=OFF -DCHANNEL_SSHAGENT=OFF \
     -DCHANNEL_RDPEAR=OFF -DCHANNEL_RDPEWA=OFF -DCHANNEL_LOCATION=OFF -DCHANNEL_RDP2TCP=OFF \
@@ -126,6 +126,10 @@ merge_slice() {   # $1 = slice name
   xcrun libtool -static -no_warning_for_no_symbols -o "$dir/out/libFreeRDP.a" \
     "$dir/freerdp/lib/libfreerdp-client3.a" "$dir/freerdp/lib/libfreerdp3.a" "$dir/freerdp/lib/libwinpr3.a" \
     "$dir/openssl/lib/libssl.a" "$dir/openssl/lib/libcrypto.a"
+  # Sound out (rdpsnd) and microphone (audin) must use the iOS backends, not the silent fallback.
+  for sym in ios_freerdp_rdpsnd_client_subsystem_entry ios_freerdp_audin_client_subsystem_entry; do
+    xcrun nm "$dir/out/libFreeRDP.a" 2>/dev/null | grep -q "_$sym" || die "$sym missing from $slice: iOS audio was not built in"
+  done
   cp -R "$dir/freerdp/include/freerdp3/"* "$dir/out/Headers/"
   cp -R "$dir/freerdp/include/winpr3/"* "$dir/out/Headers/"
 }
