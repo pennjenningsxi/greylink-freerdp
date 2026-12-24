@@ -1,0 +1,19 @@
+# Temporary: checks which GitHub-hosted runners will pick up jobs for this repository.
+name: Runner test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/runner-test.yml]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: uname -a && (sw_vers 2>/dev/null || cat /etc/os-release | head -2)
